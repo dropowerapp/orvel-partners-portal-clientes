@@ -141,6 +141,21 @@ export function plansError(plans: ProposalPlan[]): "plans_empty" | "plan_name" |
   return null;
 }
 
+/** Referência escrita pela equipa (igual à do PDF): limpa espaços e põe em maiúsculas. */
+export function normalizeProposalReference(value: string): string {
+  return value.replace(/\s+/g, "").toUpperCase();
+}
+
+/**
+ * PREFIXO-AAAA-NNN com letra final opcional (ex.: ORV-2026-012-B). O prefixo tem de ser o da
+ * sugestão da organização; a base de dados confirma o mesmo.
+ */
+export function proposalReferenceValid(reference: string, suggestion?: string | null): boolean {
+  if (!/^[A-Z]{2,6}-\d{4}-\d{3,}(-[A-Z])?$/.test(reference)) return false;
+  const prefix = suggestion?.split("-")[0];
+  return !prefix || reference.startsWith(`${prefix}-`);
+}
+
 /** Caminho do PDF da proposta no Storage (pasta da organização, que a equipa pode escrever). */
 export function proposalPdfPath(orgId: string, processId: string, proposalId: string, fileName: string): string {
   const safe = fileName

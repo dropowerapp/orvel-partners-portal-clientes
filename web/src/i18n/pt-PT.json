@@ -393,6 +393,8 @@
     "edit_title": "Editar {{reference}}",
     "load_error": "Não foi possível carregar as propostas.",
     "reference_error": "Não foi possível obter a referência da proposta. Tente novamente.",
+    "reference": "Número da proposta",
+    "reference_hint": "Igual ao do PDF, por exemplo ORV-2026-012-B. Só pode ser mudado enquanto a proposta é rascunho.",
     "empty": "Ainda não há propostas para este processo.",
     "plans": "Planos apresentados",
     "plan": "Plano",
@@ -443,7 +445,9 @@
       "pdf_type": "O ficheiro tem de ser um PDF.",
       "pdf_size": "O PDF tem mais de 10 MB.",
       "confirm_required": "Confirme que o PDF é a versão para o cliente.",
-      "pdf_upload": "Não foi possível carregar o PDF. A proposta ficou guardada; tente carregar o ficheiro outra vez."
+      "pdf_upload": "Não foi possível carregar o PDF. A proposta ficou guardada; tente carregar o ficheiro outra vez.",
+      "reference_format": "O número tem de ter o formato ORV-AAAA-NNN, com uma letra final opcional (ex.: ORV-2026-012-B).",
+      "reference_taken": "Já existe uma proposta com este número."
     },
     "open_pdf": "Abrir o PDF"
   },
@@ -753,6 +757,7 @@
     "proposal_accepted_is_locked": "Uma proposta aceite não pode ser alterada nem apagada.",
     "proposal_accept_only_by_client": "Só o cliente pode aceitar a proposta, no portal.",
     "proposal_reference_invalid": "A referência da proposta não tem o formato esperado.",
+    "proposal_reference_locked": "O número da proposta só pode ser mudado enquanto é rascunho.",
     "demo_read_only": "Na demonstração esta parte do painel só mostra os ecrãs: não grava alterações.",
     "proposal_not_open": "Esta proposta já não pode ser aceite.",
     "proposal_expired": "Esta proposta já não está válida. Fale connosco para receber uma proposta atualizada.",

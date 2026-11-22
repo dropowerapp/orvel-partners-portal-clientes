@@ -2,7 +2,7 @@
 // Regras na base de dados: só se envia com PDF e planos; só o cliente aceita; uma proposta aceite
 // não muda nem se apaga. O PDF vai para o Storage na pasta da organização.
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "../../../components/ConfirmButton";
@@ -11,7 +11,15 @@ import { openDownload } from "../../../lib/download";
 import { errorKey } from "../../../lib/errors";
 import { useOrg } from "../../../lib/OrgProvider";
 import { supabase } from "../../../lib/supabase";
-import { fileNameOf, plansError, type ProposalPlan, proposalPdfPath, type ProposalStatus } from "../../../lib/team";
+import {
+  fileNameOf,
+  normalizeProposalReference,
+  plansError,
+  type ProposalPlan,
+  proposalPdfPath,
+  proposalReferenceValid,
+  type ProposalStatus,
+} from "../../../lib/team";
 import { useFormat } from "../../../lib/teamData";
 import { useProcess } from "./ProcessLayout";
 
@@ -322,6 +330,7 @@ function ProposalActions({
 }
 
 interface FormValues {
+  reference: string;
   plans: { name: string; price_aed: string; includes_bank_account: boolean }[];
   valid_until: string;
   confirm_client_version: boolean;
@@ -345,8 +354,9 @@ function ProposalForm({ proposal, onDone }: { proposal?: ProposalRow; onDone: (m
     },
   });
 
-  const { register, control, handleSubmit, watch } = useForm<FormValues>({
+  const { register, control, handleSubmit, watch, getValues, setValue } = useForm<FormValues>({
     defaultValues: {
+      reference: proposal?.reference ?? "",
       plans: proposal?.plans.length
         ? proposal.plans.map((p) => ({ name: p.name, price_aed: String(p.price_aed), includes_bank_account: p.includes_bank_account }))
         : [{ name: "", price_aed: "", includes_bank_account: false }],
@@ -356,6 +366,12 @@ function ProposalForm({ proposal, onDone }: { proposal?: ProposalRow; onDone: (m
   });
   const plans = useFieldArray({ control, name: "plans" });
   const confirmed = watch("confirm_client_version");
+  const typedReference = watch("reference");
+
+  // A sugestão da organização preenche o campo; a equipa troca-a pela referência do PDF.
+  useEffect(() => {
+    if (reference.data && !getValues("reference")) setValue("reference", reference.data);
+  }, [reference.data, getValues, setValue]);
 
   const save = useMutation({
     mutationFn: async (values: FormValues) => {
@@ -370,15 +386,19 @@ function ProposalForm({ proposal, onDone }: { proposal?: ProposalRow; onDone: (m
       if (file && file.size > MAX_PDF_BYTES) throw new Error("proposals.errors.pdf_size");
       if (file && !values.confirm_client_version) throw new Error("proposals.errors.confirm_required");
 
+      let ref = normalizeProposalReference(values.reference);
+      if (!proposalReferenceValid(ref, reference.data ?? proposal?.reference)) throw new Error("proposals.errors.reference_format");
+      const typedByTeam = ref !== (proposal?.reference ?? reference.data);
+
       const fields = { plans: cleanPlans, valid_until: values.valid_until || null };
       let id = proposal?.id;
-      let ref = proposal?.reference ?? reference.data ?? "";
       if (!id) {
         let inserted = await supabase
           .from("proposals")
           .insert({ ...fields, organization_id: org.id, process_id: process.id, reference: ref, status: "draft" })
           .select("id")
           .single();
+        if (inserted.error?.code === "23505" && typedByTeam) throw new Error("proposals.errors.reference_taken");
         if (inserted.error?.code === "23505") {
           // Outra proposta ficou com esta referência entretanto: pede a seguinte e tenta outra vez.
           const next = await supabase.rpc("next_proposal_reference", { p_org: org.id });
@@ -393,7 +413,11 @@ function ProposalForm({ proposal, onDone }: { proposal?: ProposalRow; onDone: (m
         if (inserted.error) throw inserted.error;
         id = (inserted.data as { id: string }).id;
       } else {
-        const { error } = await supabase.from("proposals").update(fields).eq("id", id);
+        const { error } = await supabase
+          .from("proposals")
+          .update(typedByTeam ? { ...fields, reference: ref } : fields)
+          .eq("id", id);
+        if (error?.code === "23505") throw new Error("proposals.errors.reference_taken");
         if (error) throw error;
       }
 
@@ -410,7 +434,7 @@ function ProposalForm({ proposal, onDone }: { proposal?: ProposalRow; onDone: (m
     onError: (e) => setError(e.message.startsWith("proposals.errors.") ? t(e.message) : t(errorKey(e))),
   });
 
-  const title = proposal?.reference ?? reference.data ?? "…";
+  const title = proposal?.reference ?? (normalizeProposalReference(typedReference ?? "") || "…");
   return (
     <Card title={proposal ? t("proposals.edit_title", { reference: title }) : t("proposals.new_title", { reference: title })}>
       <form
@@ -423,6 +447,14 @@ function ProposalForm({ proposal, onDone }: { proposal?: ProposalRow; onDone: (m
       >
         {error && <Alert>{error}</Alert>}
         {reference.isError && <Alert>{t("proposals.reference_error")}</Alert>}
+
+        <TextField
+          className="sm:max-w-xs"
+          label={t("proposals.reference")}
+          hint={t("proposals.reference_hint")}
+          autoComplete="off"
+          {...register("reference")}
+        />
 
         <div className="flex flex-col gap-3">
           <p className="text-sm font-semibold text-primary">{t("proposals.plans")}</p>
@@ -465,7 +497,7 @@ function ProposalForm({ proposal, onDone }: { proposal?: ProposalRow; onDone: (m
         )}
 
         <div className="flex gap-2">
-          <Button type="submit" busy={save.isPending} disabled={(!proposal && !reference.data) || (!!file && !confirmed)}>
+          <Button type="submit" busy={save.isPending} disabled={!typedReference?.trim() || (!!file && !confirmed)}>
             {t("proposals.save_draft")}
           </Button>
           <Button type="button" variant="link" onClick={() => onDone(null)}>

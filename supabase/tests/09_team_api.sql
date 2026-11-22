@@ -86,6 +86,11 @@ select is(public.next_proposal_reference(tests.id('org_x')),
   'TSX-' || to_char(now() at time zone 'Asia/Dubai', 'YYYY') || '-'
     || case when to_char(now() at time zone 'Asia/Dubai', 'YYYY') = '2026' then '003' else '001' end,
   'próxima referência: prefixo, ano e número seguinte');
+insert into public.proposals (organization_id, process_id, reference)
+  values (tests.id('org_x'), tests.id('proc_a'), 'TSX-' || to_char(now() at time zone 'Asia/Dubai', 'YYYY') || '-040-B');
+select is(public.next_proposal_reference(tests.id('org_x')),
+  'TSX-' || to_char(now() at time zone 'Asia/Dubai', 'YYYY') || '-041',
+  'a letra final não entra na conta: depois de 040-B vem 041');
 
 select tests.login('staff_y', 'aal2');
 select is(public.next_proposal_reference(tests.id('org_y')),

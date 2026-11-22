@@ -6,11 +6,13 @@ import {
   marginOf,
   matchesFilter,
   matchesSearch,
+  normalizeProposalReference,
   paymentTotals,
   plansError,
   processAlerts,
   type ProcessListRow,
   proposalPdfPath,
+  proposalReferenceValid,
   todayIn,
   visibleProcesses,
 } from "./team";
@@ -140,5 +142,22 @@ describe("valores", () => {
     expect(marginOf(10000, 6000, [{ label: "Taxas", amount_aed: 500 }])).toBe(3500);
     expect(marginOf(10000, null, [])).toBe(10000);
     expect(marginOf(null, 6000, [])).toBeNull();
+  });
+});
+
+describe("referência da proposta escrita pela equipa", () => {
+  it("normaliza espaços e maiúsculas", () => {
+    expect(normalizeProposalReference(" orv-2026-012-b ")).toBe("ORV-2026-012-B");
+  });
+  it("aceita o formato do PDF, com ou sem letra final", () => {
+    expect(proposalReferenceValid("ORV-2026-012-B", "ORV-2026-004")).toBe(true);
+    expect(proposalReferenceValid("ORV-2026-013", "ORV-2026-004")).toBe(true);
+    expect(proposalReferenceValid("ORV-2026-013")).toBe(true);
+  });
+  it("recusa outros formatos e outro prefixo", () => {
+    expect(proposalReferenceValid("ORV-2026-12", "ORV-2026-004")).toBe(false);
+    expect(proposalReferenceValid("ORV-2026-012-BB", "ORV-2026-004")).toBe(false);
+    expect(proposalReferenceValid("ORV2026012", "ORV-2026-004")).toBe(false);
+    expect(proposalReferenceValid("ABC-2026-012", "ORV-2026-004")).toBe(false);
   });
 });

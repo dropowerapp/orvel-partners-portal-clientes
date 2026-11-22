@@ -104,6 +104,22 @@ select throws_ok($$ insert into public.proposals (organization_id, process_id, r
   'P0001', 'proposal_reference_invalid', 'referência tem de seguir PREFIXO-AAAA-NNN');
 select throws_ok($$ insert into public.proposals (organization_id, process_id, reference, status) values (tests.id('org_x'), tests.id('proc_b'), 'TSX-2026-050', 'sent') $$,
   'P0001', 'proposal_requires_pdf_and_plans', 'não envia proposta sem PDF e planos');
+select lives_ok($$ insert into public.proposals (id, organization_id, process_id, reference) values (tests.id('proposal_letra'), tests.id('org_x'), tests.id('proc_a'), 'TSX-2026-012-B') $$,
+  'aceita a referência do PDF com letra final (PREFIXO-AAAA-NNN-L)');
+select throws_ok($$ insert into public.proposals (organization_id, process_id, reference) values (tests.id('org_x'), tests.id('proc_a'), 'TSX-2026-013-b') $$,
+  'P0001', 'proposal_reference_invalid', 'a letra final tem de ser maiúscula');
+select throws_ok($$ insert into public.proposals (organization_id, process_id, reference) values (tests.id('org_x'), tests.id('proc_a'), 'TSX-2026-013-BB') $$,
+  'P0001', 'proposal_reference_invalid', 'só uma letra final');
+select throws_ok($$ insert into public.proposals (organization_id, process_id, reference) values (tests.id('org_x'), tests.id('proc_a'), 'ORV-2026-013') $$,
+  'P0001', 'proposal_reference_invalid', 'o prefixo tem de ser o da organização');
+select lives_ok($$ update public.proposals set reference = 'TSX-2026-014' where id = tests.id('proposal_letra') $$,
+  'em rascunho a referência pode ser corrigida');
+insert into public.proposals (id, organization_id, process_id, reference, pdf_path, plans, status) values
+  (tests.id('proposal_enviada'), tests.id('org_x'), tests.id('proc_a'), 'TSX-2026-015',
+   tests.id('org_x') || '/' || tests.id('proc_a') || '/proposals/e.pdf',
+   '[{"name": "Base", "price_aed": 1000, "includes_bank_account": false}]', 'sent');
+select throws_ok($$ update public.proposals set reference = 'TSX-2026-099' where id = tests.id('proposal_enviada') $$,
+  'P0001', 'proposal_reference_locked', 'depois de enviada a referência não muda');
 
 select * from finish();
 rollback;
