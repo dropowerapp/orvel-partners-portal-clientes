@@ -492,7 +492,8 @@
     "bank_released_on": "Libertados a {{date}}",
     "bank_hide": "Deixar de mostrar ao cliente",
     "bank_hide_question": "O cliente deixa de ver os dados bancários. Continuar?",
-    "bank_hidden": "O cliente deixou de ver os dados bancários."
+    "bank_hidden": "O cliente deixou de ver os dados bancários.",
+    "invoice_requested": "O cliente pediu a fatura para pagamento a {{date}}. Prepare-a e envie-a por email."
   },
   "internal": {
     "private_notice": "Só a equipa vê esta secção. O cliente e o parceiro nunca têm acesso a custos, margens, notas nem à entidade que emite a fatura.",
@@ -569,7 +570,8 @@
       "timeline_updated": "Passo atualizado: {{title}}",
       "timeline_removed": "Passo removido: {{title}}",
       "deadline_created": "Prazo criado: {{title}}",
-      "deadline_updated": "Prazo atualizado: {{title}}"
+      "deadline_updated": "Prazo atualizado: {{title}}",
+      "invoice_requested": "Fatura pedida pelo cliente"
     }
   },
   "client_status": {
@@ -664,6 +666,18 @@
     "pending": "Por pagar",
     "partial": "Pago em parte",
     "paid": "Pago"
+  },
+  "client_invoice": {
+    "title": "Fatura para pagamento",
+    "intro": "Para avançar, peça a fatura. A nossa equipa recebe o pedido e envia-lhe a fatura por email, com os dados para o pagamento.",
+    "button": "Solicitar fatura para pagamento",
+    "requested": "Pedido enviado a {{date}}.",
+    "requested_hint": "A nossa equipa vai enviar-lhe a fatura por email. Se tiver alguma dúvida, fale connosco pelo WhatsApp.",
+    "just_accepted": "Proposta aceite. Obrigado! A nossa equipa já foi avisada."
+  },
+  "whatsapp": {
+    "label": "WhatsApp",
+    "aria": "Falar com a equipa {{org}} no WhatsApp"
   },
   "client_proposal": {
     "title": "Proposta",
@@ -789,7 +803,8 @@
     "schedule_conflict": "Este registo foi alterado entretanto. Feche o formulário, atualize a página e volte a editar.",
     "deadline_document_locked": "Este prazo é controlado pelo documento emitido. A renovação é confirmada ao emitir o novo documento.",
     "retention_started": "A eliminação dos documentos deste processo já começou. O processo não pode ser reaberto nem os ficheiros substituídos.",
-    "retention_managed": "A eliminação de documentos é gerida pelo serviço de conservação."
+    "retention_managed": "A eliminação de documentos é gerida pelo serviço de conservação.",
+    "proposal_not_accepted": "A fatura só pode ser pedida depois de aceitar a proposta."
   },
   "demo": {
     "title": "Modo de demonstração",

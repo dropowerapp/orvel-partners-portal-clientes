@@ -10,7 +10,7 @@ import ClientProposal from "./ClientProposal";
 
 const state = vi.hoisted(() => ({
   accepted: false, second: false, closed: false, expired: false, failList: false,
-  rpc: vi.fn(), protectedRender: vi.fn(),
+  rpc: vi.fn(), invoke: vi.fn(), protectedRender: vi.fn(),
 }));
 vi.mock("../../lib/OrgProvider", () => ({ useOrg: () => ORG }));
 vi.mock("../../lib/AuthProvider", () => ({ useAuth: () => ({ signOut: vi.fn() }) }));
@@ -18,6 +18,7 @@ vi.mock("../../lib/supabase", () => ({
   SUPABASE_URL: "",
   supabase: {
     rpc: state.rpc,
+    functions: { invoke: state.invoke },
     from: () => {
       let process = "first";
       const query = {
@@ -48,6 +49,7 @@ function show(path = "/documentos") {
     children: [
       { path: "/", element: <ProtectedPage /> },
       { path: "/documentos", element: <ProtectedPage /> },
+      { path: "/pagamento", element: <ProtectedPage /> },
       { path: "/proposta", element: <ClientProposal /> },
       { path: "/contacto", element: <p>Contacto da equipa</p> },
     ],
@@ -62,6 +64,8 @@ beforeEach(() => {
   Object.assign(state, { accepted: false, second: false, closed: false, expired: false, failList: false });
   state.protectedRender.mockReset();
   state.rpc.mockReset();
+  state.invoke.mockReset();
+  state.invoke.mockResolvedValue({ data: { ok: true }, error: null });
   state.rpc.mockImplementation(async (name: string) => {
     if (name === "get_client_processes") return {
       data: state.failList ? null : (state.second ? ["first", "second"] : ["first"]).map((id) => ({
@@ -87,7 +91,7 @@ describe("proposta antes do acompanhamento", () => {
     expect(state.rpc).toHaveBeenCalledWith("get_client_processes", { p_org: ORG.id });
   });
 
-  it("exige confirmação da proposta, regista-a e abre o acompanhamento sem exigir pagamento", async () => {
+  it("exige confirmação, regista-a, avisa a equipa e segue para o pedido de fatura", async () => {
     const user = userEvent.setup();
     const router = show("/proposta");
     const accept = await screen.findByRole("button", { name: "Aceitar a proposta" });
@@ -96,7 +100,8 @@ describe("proposta antes do acompanhamento", () => {
     await user.click(screen.getByRole("checkbox", { name: "Li a proposta e aceito este texto" }));
     await user.click(accept);
     expect(await screen.findByText("Acompanhamento de first")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/pagamento");
+    expect(state.invoke).toHaveBeenCalledWith("notify-team", { body: { process_id: "first" } });
     expect(state.rpc).toHaveBeenCalledWith("accept_proposal", {
       p_proposal_id: "proposal-first", p_plan_name: "Serviço acordado", p_user_agent: navigator.userAgent,
     });

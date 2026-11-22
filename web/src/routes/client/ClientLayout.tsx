@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { AppShell } from "../../components/AppShell";
 import { Alert, Button, Spinner } from "../../components/ui";
+import { WhatsAppButton } from "../../components/WhatsAppButton";
 import { ROUTES } from "../../lib/access";
 import { useClientProcesses } from "../../lib/clientData";
 import { useFormat } from "../../lib/teamData";
@@ -57,6 +58,7 @@ export default function ClientLayout() {
         </p>
       )}
       {content}
+      <WhatsAppButton aboveBottomNav />
     </AppShell>
   );
 }

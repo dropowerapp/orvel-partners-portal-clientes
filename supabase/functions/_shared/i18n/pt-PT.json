@@ -28,5 +28,25 @@
     "intro": "Recebemos um pedido para redefinir a password da sua conta no portal {org}.",
     "button": "Definir nova password",
     "security": "O link só pode ser usado uma vez e expira em {expiry}. Se não foi você que fez o pedido, ignore este email: a password atual continua válida."
+  },
+  "team": {
+    "button": "Abrir o processo",
+    "client": "Cliente",
+    "proposal": "Proposta",
+    "plan": "Plano",
+    "price": "Valor",
+    "footer": "Aviso automático do portal {org}. Só a equipa recebe este email.",
+    "team_proposal_accepted": {
+      "subject": "Proposta {reference} aceite: {client}",
+      "title": "Proposta aceite no portal",
+      "intro": "{client} aceitou a proposta {reference} no portal.",
+      "next": "O cliente foi encaminhado para pedir a fatura para pagamento. Quando o fizer, recebe outro aviso."
+    },
+    "team_invoice_requested": {
+      "subject": "Pedido de fatura: {client} ({reference})",
+      "title": "Pedido de fatura para pagamento",
+      "intro": "{client} pediu a fatura para pagamento da proposta {reference}.",
+      "next": "Prepare a fatura e envie-a para {email}. Depois registe o pagamento no separador Pagamentos do processo."
+    }
   }
 }

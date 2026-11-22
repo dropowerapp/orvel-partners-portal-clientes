@@ -359,6 +359,7 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
     case "register_issued_document":
     case "create_client_process":
     case "next_proposal_reference":
+    case "request_invoice":
       return { data: null, error: { code: "P0001", message: "demo_read_only" } };
     default:
       return { data: null, error: { code: "PGRST202", message: "not_found" } };

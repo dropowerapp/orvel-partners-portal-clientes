@@ -159,6 +159,109 @@ ${paragraphs.map((p) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.
   };
 }
 
+export type TeamNoticeTemplate = "team_proposal_accepted" | "team_invoice_requested";
+
+export interface TeamNoticeInput {
+  template: TeamNoticeTemplate;
+  org: OrgBranding;
+  to: string;
+  processUrl: string;
+  payload: { client_name?: string; client_email?: string; reference?: string; plan?: string | null; price_aed?: number | null };
+  supabaseUrl?: string;
+}
+
+/** Valor em AED no formato português (ex.: 38 950,00 AED). */
+export function formatAed(value: number | null | undefined): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  return `${new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} AED`;
+}
+
+/** Aviso interno à equipa (proposta aceite, pedido de fatura), com o resumo e o link do processo. */
+export function buildTeamEmail(input: TeamNoticeInput): EmailMessage {
+  const { template, org, payload } = input;
+  const locale = org.default_locale;
+  const client = payload.client_name || payload.client_email || "—";
+  const reference = payload.reference || "—";
+  const vars = { org: org.name, client, reference, email: payload.client_email || "—" };
+  const title = t(locale, `team.${template}.title`, vars);
+  const intro = t(locale, `team.${template}.intro`, vars);
+  const next = t(locale, `team.${template}.next`, vars);
+  const button = t(locale, "team.button");
+  const footer = t(locale, "team.footer", vars);
+  const rows: [string, string][] = [
+    [t(locale, "team.client"), payload.client_email ? `${client} (${payload.client_email})` : client],
+    [t(locale, "team.proposal"), reference],
+    [t(locale, "team.plan"), payload.plan || "—"],
+    [t(locale, "team.price"), formatAed(payload.price_aed)],
+  ];
+
+  const primary = color(org, "primary", "#0b1628");
+  const action = color(org, "action", "#1e3a5f");
+  const background = color(org, "background", "#f4f6f9");
+  const line = color(org, "line", "#d5dae2");
+  const html = `<!doctype html>
+<html lang="${escapeHtml(locale)}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${
+    escapeHtml(title)
+  }</title></head>
+<body style="margin:0;padding:0;background:${background};font-family:Arial, Helvetica, sans-serif;color:#1f2937">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${background};padding:24px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${line};border-radius:8px;overflow:hidden">
+<tr><td style="background:${primary};padding:16px 28px"><span style="color:#ffffff;font-size:16px;font-weight:600">${
+    escapeHtml(org.name)
+  }</span></td></tr>
+<tr><td style="padding:28px">
+<h1 style="margin:0 0 16px;font-size:20px;color:${primary}">${escapeHtml(title)}</h1>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5">${escapeHtml(intro)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;font-size:14px;line-height:1.5">
+${
+    rows.map(([k, v]) =>
+      `<tr><td style="padding:2px 16px 2px 0;color:#6b7280">${escapeHtml(k)}</td><td style="padding:2px 0;font-weight:600">${
+        escapeHtml(v)
+      }</td></tr>`
+    ).join("\n")
+  }
+</table>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.5">${escapeHtml(next)}</p>
+<p style="margin:0 0 8px"><a href="${
+    escapeHtml(input.processUrl)
+  }" style="display:inline-block;background:${action};color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:6px">${
+    escapeHtml(button)
+  }</a></p>
+</td></tr>
+<tr><td style="padding:16px 28px;border-top:1px solid ${line};font-size:12px;line-height:1.5;color:#6b7280">${
+    escapeHtml(footer)
+  }</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+  const text = [
+    intro,
+    "",
+    ...rows.map(([k, v]) => `${k}: ${v}`),
+    "",
+    next,
+    "",
+    `${button}: ${input.processUrl}`,
+    "",
+    "--",
+    footer,
+  ].join("\n");
+
+  return {
+    to: { email: input.to },
+    from: { email: org.email_from_address, name: org.email_from_name },
+    replyTo: { email: payload.client_email || org.email_reply_to },
+    subject: t(locale, `team.${template}.subject`, vars),
+    html,
+    text,
+    tags: { type: template, org: org.slug },
+  };
+}
+
 export interface SendEnv {
   RESEND_API_KEY?: string;
   EMAIL_MODE?: string;

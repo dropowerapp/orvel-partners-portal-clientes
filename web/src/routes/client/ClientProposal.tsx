@@ -9,6 +9,7 @@ import type { ClientProposal as Proposal } from "../../lib/client";
 import { useClientProcesses, useClientProposals } from "../../lib/clientData";
 import { openDownload } from "../../lib/download";
 import { errorKey } from "../../lib/errors";
+import { notifyTeam } from "../../lib/notifyTeam";
 import { supabase } from "../../lib/supabase";
 import { todayIn } from "../../lib/team";
 import { useFormat } from "../../lib/teamData";
@@ -82,6 +83,7 @@ function OpenProposal({ proposal, closed }: { proposal: Proposal; closed: boolea
   const { t } = useTranslation();
   const format = useFormat();
   const queryClient = useQueryClient();
+  const { current } = useClientProcesses();
   const navigate = useNavigate();
   const [plan, setPlan] = useState<string | null>(proposal.plans.length === 1 ? proposal.plans[0].name : null);
   const [agreed, setAgreed] = useState(false);
@@ -108,11 +110,13 @@ function OpenProposal({ proposal, closed }: { proposal: Proposal; closed: boolea
       if (error) throw error;
     },
     onSuccess: async () => {
+      // Aviso à equipa (já está na fila desde a aceitação) e passo seguinte: pedir a fatura.
+      await notifyTeam(current?.id);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["client"] }),
         queryClient.invalidateQueries({ queryKey: ["client-processes"] }),
       ]);
-      navigate(CLIENT_PATHS.home, { replace: true });
+      navigate(CLIENT_PATHS.payment, { replace: true, state: { justAccepted: true } });
     },
     onError: (e) => setError(t(errorKey(e))),
   });

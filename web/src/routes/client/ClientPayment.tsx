@@ -1,8 +1,12 @@
 // Pagamento do cliente: estado, valores em AED e os dados bancários depois de libertados pela equipa.
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, type BadgeTone, Card, DataList, PageTitle, Spinner } from "../../components/ui";
+import { useLocation } from "react-router";
+import { Alert, Badge, type BadgeTone, Button, Card, DataList, PageTitle, Spinner } from "../../components/ui";
 import { useClientPayments, useClientProcesses, useClientProposals } from "../../lib/clientData";
+import { errorKey } from "../../lib/errors";
+import { notifyTeam } from "../../lib/notifyTeam";
 import { supabase } from "../../lib/supabase";
 import { type PaymentStatus, paymentTotals } from "../../lib/team";
 import { useFormat } from "../../lib/teamData";
@@ -39,12 +43,16 @@ export default function ClientPayment() {
   const rows = payments.data ?? [];
   const totals = paymentTotals(rows);
   const accepted = (proposals.data ?? []).some((p) => p.status === "accepted");
+  const location = useLocation();
+  const justAccepted = (location.state as { justAccepted?: boolean } | null)?.justAccepted === true;
 
   return (
     <>
       <PageTitle eyebrow={t("auth_layout.eyebrow_client")} title={t("client_payment.title")}>
         {accepted ? t("client_payment.intro") : t("client_payment.before_acceptance")}
       </PageTitle>
+      {justAccepted && <div className="mb-6"><Alert tone="success">{t("client_invoice.just_accepted")}</Alert></div>}
+      {accepted && current && <InvoiceRequestCard processId={current.id} />}
       {payments.isPending && current && <Spinner />}
       {payments.isError && <Alert>{t("client_payment.load_error")}</Alert>}
       <div className="flex flex-col gap-6">
@@ -111,5 +119,55 @@ export default function ClientPayment() {
         )}
       </div>
     </>
+  );
+}
+
+/** Pedido da fatura para pagamento: um por proposta aceite; a equipa recebe um aviso por email. */
+function InvoiceRequestCard({ processId }: { processId: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const request = useQuery({
+    queryKey: ["client-invoice-request", processId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("invoice_requests").select("created_at").eq("process_id", processId).limit(1);
+      if (error) throw error;
+      return ((data ?? [])[0]?.created_at as string | undefined) ?? null;
+    },
+  });
+  const ask = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("request_invoice", { p_process_id: processId });
+      if (error) throw error;
+      await notifyTeam(processId);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["client-invoice-request", processId] }),
+    onError: (e) => setError(t(errorKey(e))),
+  });
+
+  return (
+    <div className="mb-6">
+      <Card title={t("client_invoice.title")}>
+        {request.isPending ? (
+          <Spinner />
+        ) : request.data ? (
+          <div className="flex flex-col gap-2">
+            <Alert tone="success">{t("client_invoice.requested", { date: format.dateTime(request.data) })}</Alert>
+            <p className="text-sm text-muted">{t("client_invoice.requested_hint")}</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {error && <Alert>{error}</Alert>}
+            <p className="text-muted">{t("client_invoice.intro")}</p>
+            <div>
+              <Button busy={ask.isPending} onClick={() => { setError(null); ask.mutate(); }}>
+                {t("client_invoice.button")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }

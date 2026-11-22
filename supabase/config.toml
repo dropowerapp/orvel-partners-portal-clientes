@@ -445,6 +445,10 @@ verify_jwt = false
 [functions.sign-download]
 verify_jwt = true
 
+# Avisos à equipa: só com sessão válida (a base de dados confirma que pertence ao processo).
+[functions.notify-team]
+verify_jwt = true
+
 # Tarefa interna: autenticação por segredo dedicado, nunca por token de um cliente.
 # Desligada por omissão através de RETENTION_ENABLED=false. Não cria um agendamento.
 [functions.purge-documents]

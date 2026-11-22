@@ -55,6 +55,15 @@ export default function ProcessPayments() {
     },
   });
 
+  const invoiceRequest = useQuery({
+    queryKey: ["team-invoice-request", process.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("invoice_requests").select("created_at").eq("process_id", process.id).limit(1);
+      if (error) throw error;
+      return ((data ?? [])[0]?.created_at as string | undefined) ?? null;
+    },
+  });
+
   const remove = useMutation({
     mutationFn: async (payment: PaymentRow) => {
       const { error } = await supabase.from("payments").delete().eq("id", payment.id);
@@ -79,6 +88,9 @@ export default function ProcessPayments() {
 
   return (
     <div className="flex flex-col gap-6">
+      {invoiceRequest.data && (
+        <Alert tone="info">{t("payments.invoice_requested", { date: format.dateTime(invoiceRequest.data) })}</Alert>
+      )}
       <Card
         title={t("payments.title")}
         actions={

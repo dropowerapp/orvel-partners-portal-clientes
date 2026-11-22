@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 import { AuthLayout } from "../../components/AuthLayout";
+import { WhatsAppButton } from "../../components/WhatsAppButton";
 import { ROUTES } from "../../lib/access";
 import { useAuth } from "../../lib/AuthProvider";
 import { useOrg } from "../../lib/OrgProvider";
@@ -19,6 +20,7 @@ export default function ClientLogin() {
           {t("client_login.team_link")}
         </Link>
       </p>
+      <WhatsAppButton />
     </AuthLayout>
   );
 }
