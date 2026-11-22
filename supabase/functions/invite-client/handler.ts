@@ -6,6 +6,7 @@
 // 2. Cria a conta no Supabase Auth se ainda não existir (o registo público está desligado).
 // 3. Gera um link de acesso de uso único e liga a conta ao cliente (membership).
 // 4. Envia o email com a marca da organização. A chave de serviço nunca sai do servidor.
+import { activeInviteCampaign, buildCampaignInviteEmail } from "../_shared/campaign.ts";
 import { buildAuthEmail, confirmLink, type EmailMessage, type OrgBranding, portalUrl } from "../_shared/email.ts";
 import { corsHeaders, dbErrorCode, errorResponse, isUuid, json } from "../_shared/http.ts";
 
@@ -29,6 +30,8 @@ export interface InviteDeps {
   createAuthUser(email: string): Promise<{ id: string | null; error: string | null }>;
   generateMagicLinkHash(email: string): Promise<{ hashedToken: string | null; error: string | null }>;
   sendEmail(message: EmailMessage): Promise<void>;
+  /** Data atual (para a campanha ativa); por omissão, agora. */
+  now?(): Date;
 }
 
 interface PreparedInvite {
@@ -103,15 +106,30 @@ export async function handleInvite(req: Request, deps: InviteDeps): Promise<Resp
   }
 
   const locale = client.locale ?? organization.default_locale;
-  const message = buildAuthEmail({
-    kind: "invite",
-    org: organization,
-    locale,
-    to: { email: client.email, name: client.full_name },
-    link: confirmLink(portalUrl(organization, deps.env), link.hashedToken, "magiclink"),
-    expiryHours: Number(deps.env.AUTH_LINK_EXPIRY_HOURS ?? "1") || 1,
-    supabaseUrl: deps.env.SUPABASE_URL,
-  });
+  const base = portalUrl(organization, deps.env);
+  const accessLink = confirmLink(base, link.hashedToken, "magiclink");
+  const expiryHours = Number(deps.env.AUTH_LINK_EXPIRY_HOURS ?? "1") || 1;
+  // Durante a campanha (até à data limite), o convite leva o conteúdo da campanha.
+  const campaign = activeInviteCampaign(organization, deps.now?.() ?? new Date());
+  const message = campaign
+    ? buildCampaignInviteEmail({
+      campaign,
+      org: organization,
+      to: { email: client.email, name: client.full_name },
+      link: accessLink,
+      loginUrl: new URL("/entrar", base).toString(),
+      expiryHours,
+      supabaseUrl: deps.env.SUPABASE_URL,
+    })
+    : buildAuthEmail({
+      kind: "invite",
+      org: organization,
+      locale,
+      to: { email: client.email, name: client.full_name },
+      link: accessLink,
+      expiryHours,
+      supabaseUrl: deps.env.SUPABASE_URL,
+    });
 
   try {
     await deps.sendEmail(message);

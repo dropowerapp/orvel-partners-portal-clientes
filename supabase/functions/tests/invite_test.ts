@@ -69,6 +69,8 @@ function deps(
       calls.sent.push(message);
       return Promise.resolve();
     },
+    // Por omissão, depois da campanha: o convite normal.
+    now: () => new Date("2026-12-15T10:00:00Z"),
     ...overrides,
   };
   return { d, calls };
@@ -180,4 +182,30 @@ Deno.test("convida: OPTIONS responde ao preflight", async () => {
     "https://portal.orvelpartners.com",
     "origem não autorizada não é refletida",
   );
+});
+
+Deno.test("convida: durante a campanha Visa Free for Life o convite leva a campanha e o link pessoal", async () => {
+  const { d, calls } = deps({ now: () => new Date("2026-11-30T19:00:00Z") });
+  const res = await handleInvite(request({ client_id: CLIENT_ID }), d);
+  assertEquals(res.status, 200);
+  const email = calls.sent[0];
+  assertEquals(email.subject, "Visa Free for Life: a última semana para ter o seu visto gratuito para sempre");
+  assertStringIncludes(email.html, "Aproveite o Visa Free for Life");
+  assertStringIncludes(email.html, "Olá, Rui.");
+  assertStringIncludes(email.html, "até 30 de novembro");
+  assertStringIncludes(
+    email.html,
+    'href="https://portal.orvelpartners.com/auth/confirmar?token_hash=hash-ficticio&amp;type=magiclink"',
+  );
+  assertStringIncludes(email.text, "https://portal.orvelpartners.com/entrar");
+  assertStringIncludes(email.text, "Peça a fatura para pagamento");
+  assert(!email.html.includes("{{"), "sem variáveis da Brevo por preencher");
+  assert(!email.html.includes("{%"), "sem variáveis da Brevo por preencher");
+  assertEquals(email.tags?.campaign, "visa-free-2026-11");
+});
+
+Deno.test("convida: depois de 30/11 (hora do Dubai) volta o convite normal", async () => {
+  const { d, calls } = deps({ now: () => new Date("2026-11-30T20:00:01Z") });
+  await handleInvite(request({ client_id: CLIENT_ID }), d);
+  assertEquals(calls.sent[0].subject, "O seu acesso ao portal Orvel Partners");
 });
