@@ -1,19 +1,21 @@
-// Os meus dados: dados pessoais e de contacto, pessoas do processo (dependentes) e 2 a 3 nomes
-// pretendidos para a empresa. As escritas passam pelas funções do cliente (update_my_details,
+// Os meus dados: dados pessoais e de contacto, pessoas do processo (dependentes) e os 3 nomes
+// pretendidos para a empresa, por ordem de preferência (obrigatórios depois de aceitar a proposta). As escritas passam pelas funções do cliente (update_my_details,
 // save_person, delete_person, set_company_names), que validam e registam a atividade.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
 import { ConfirmButton } from "../../components/ConfirmButton";
 import { Alert, Badge, Button, Card, PageTitle, SelectField, Spinner, TextField } from "../../components/ui";
 import { useAuth } from "../../lib/AuthProvider";
-import type { ClientProcess } from "../../lib/client";
+import { type ClientProcess, COMPANY_NAMES_REQUIRED, needsCompanyNames } from "../../lib/client";
 import { useClientProcesses } from "../../lib/clientData";
 import { errorKey } from "../../lib/errors";
 import { supabase } from "../../lib/supabase";
 import type { Relationship } from "../../lib/team";
 import { useFormat } from "../../lib/teamData";
+import { CLIENT_PATHS } from "./ClientLayout";
 
 type Message = { tone: "success" | "error"; text: string } | null;
 
@@ -27,8 +29,14 @@ export default function ClientDetails() {
         {t("client_details.intro")}
       </PageTitle>
       <div className="flex flex-col gap-6">
+        {/* Enquanto faltarem os nomes, o formulário aparece primeiro. */}
+        {current && needsCompanyNames(current) && (
+          <CompanyNames key={current.id + current.company_name_options.join("|")} process={current} readOnly={closed} required />
+        )}
         <MyDetails />
-        {current && <CompanyNames key={current.id + current.company_name_options.join("|")} process={current} readOnly={closed} />}
+        {current && !needsCompanyNames(current) && (
+          <CompanyNames key={current.id + current.company_name_options.join("|")} process={current} readOnly={closed} />
+        )}
         {current && <People processId={current.id} readOnly={closed} />}
       </div>
     </>
@@ -141,12 +149,13 @@ function MyDetailsForm({ clientId, data }: { clientId: string; data: DetailsValu
   );
 }
 
-function CompanyNames({ process, readOnly }: { process: ClientProcess; readOnly: boolean }) {
+function CompanyNames({ process, readOnly, required = false }: { process: ClientProcess; readOnly: boolean; required?: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [message, setMessage] = useState<Message>(null);
   const names = process.company_name_options;
-  const { register, handleSubmit, formState, reset } = useForm({
+  const { register, handleSubmit, formState, reset } = useForm<{ name_1: string; name_2: string; name_3: string }>({
     defaultValues: { name_1: names[0] ?? "", name_2: names[1] ?? "", name_3: names[2] ?? "" },
   });
   const save = useMutation({
@@ -155,10 +164,12 @@ function CompanyNames({ process, readOnly }: { process: ClientProcess; readOnly:
       if (error) throw error;
       return v;
     },
-    onSuccess: (v) => {
+    onSuccess: async (v) => {
       reset(v);
       setMessage({ tone: "success", text: t("client_details.names_saved") });
-      void queryClient.invalidateQueries({ queryKey: ["client-processes"] });
+      await queryClient.invalidateQueries({ queryKey: ["client-processes"] });
+      // Era o passo obrigatório: segue para o início do acompanhamento.
+      if (required) navigate(CLIENT_PATHS.home, { replace: true });
     },
     onError: (e) => setMessage({ tone: "error", text: t(errorKey(e)) }),
   });
@@ -169,20 +180,36 @@ function CompanyNames({ process, readOnly }: { process: ClientProcess; readOnly:
         className="flex flex-col gap-4"
         onSubmit={handleSubmit((v) => {
           setMessage(null);
+          const list = [v.name_1, v.name_2, v.name_3].map((n) => n.trim().toLocaleLowerCase("pt"));
+          if (list.some((n) => !n) || list.length !== COMPANY_NAMES_REQUIRED) {
+            setMessage({ tone: "error", text: t("errors.company_names_count") });
+            return;
+          }
+          if (new Set(list).size !== list.length) {
+            setMessage({ tone: "error", text: t("errors.company_names_duplicate") });
+            return;
+          }
           save.mutate(v);
         })}
       >
+        {required && !readOnly && <Alert tone="info">{t("client_details.names_required")}</Alert>}
         <p className="text-sm text-muted">{t("client_details.names_intro")}</p>
         {message && <Alert tone={message.tone}>{message.text}</Alert>}
         <fieldset disabled={readOnly} className="grid gap-3 sm:grid-cols-3">
-          <TextField label={t("summary.name_option", { n: 1 })} {...register("name_1")} />
-          <TextField label={t("summary.name_option", { n: 2 })} {...register("name_2")} />
-          <TextField label={t("summary.name_option", { n: 3 })} {...register("name_3")} />
+          {([1, 2, 3] as const).map((n) => (
+            <TextField
+              key={n}
+              label={t(n === 1 ? "client_details.name_first" : "client_details.name_preference", { n })}
+              autoComplete="off"
+              maxLength={120}
+              {...register(`name_${n}`)}
+            />
+          ))}
         </fieldset>
         {!readOnly && (
           <div>
-            <Button type="submit" variant="secondary" busy={save.isPending} disabled={!formState.isDirty}>
-              {t("actions.save")}
+            <Button type="submit" variant={required ? "primary" : "secondary"} busy={save.isPending} disabled={!required && !formState.isDirty}>
+              {required ? t("client_details.names_submit") : t("actions.save")}
             </Button>
           </div>
         )}

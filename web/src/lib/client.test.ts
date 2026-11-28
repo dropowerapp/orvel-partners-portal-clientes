@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { type ClientStep, daysUntil, localized, pendingForClient, phaseProgress, upcomingDeadlines } from "./client";
+import { type ClientStep, daysUntil, localized, pendingForClient, phaseProgress, upcomingDeadlines, needsCompanyNames } from "./client";
 
 const TODAY = "2026-11-18";
-const open = { status: "proposal_sent" as const, company_name_options: ["Alfa"], completed_at: null, cancelled_at: null };
+const open = { status: "proposal_sent" as const, company_name_options: ["Alfa", "Beta", "Gama"], completed_at: null, cancelled_at: null };
 
 function step(position: number, phase: ClientStep["phase"], status: ClientStep["status"]): ClientStep {
   return { id: `s${position}`, position, phase, title: { "pt-PT": `Passo ${position}` }, status, planned_on: null, done_on: null, client_note: null };
@@ -81,5 +81,17 @@ describe("utilitários", () => {
     expect(daysUntil("2026-11-17", TODAY)).toBe(-1);
     expect(localized({ "pt-PT": "Olá", en: "Hello" }, "en")).toBe("Hello");
     expect(localized({ "pt-PT": "Olá" }, "fr")).toBe("Olá");
+  });
+});
+
+describe("nomes da empresa obrigatórios", () => {
+  const base = { proposal_accepted: true, completed_at: null, cancelled_at: null };
+  it("só depois de aceitar, com processo aberto e menos de 3 nomes", () => {
+    expect(needsCompanyNames({ ...base, company_name_options: [] })).toBe(true);
+    expect(needsCompanyNames({ ...base, company_name_options: ["Alfa", "Beta"] })).toBe(true);
+    expect(needsCompanyNames({ ...base, company_name_options: ["Alfa", "Beta", "Gama"] })).toBe(false);
+    expect(needsCompanyNames({ ...base, proposal_accepted: false, company_name_options: [] })).toBe(false);
+    expect(needsCompanyNames({ ...base, completed_at: "2026-11-28", company_name_options: [] })).toBe(false);
+    expect(needsCompanyNames(undefined)).toBe(false);
   });
 });

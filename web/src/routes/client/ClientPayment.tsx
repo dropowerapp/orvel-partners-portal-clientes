@@ -2,14 +2,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Alert, Badge, type BadgeTone, Button, Card, DataList, PageTitle, Spinner } from "../../components/ui";
+import { needsCompanyNames } from "../../lib/client";
 import { useClientPayments, useClientProcesses, useClientProposals } from "../../lib/clientData";
 import { errorKey } from "../../lib/errors";
 import { notifyTeam } from "../../lib/notifyTeam";
 import { supabase } from "../../lib/supabase";
 import { type PaymentStatus, paymentTotals } from "../../lib/team";
 import { useFormat } from "../../lib/teamData";
+import { CLIENT_PATHS } from "./ClientLayout";
 
 const TONES: Record<PaymentStatus, BadgeTone> = { pending: "warning", partial: "info", paid: "success" };
 
@@ -52,7 +54,7 @@ export default function ClientPayment() {
         {accepted ? t("client_payment.intro") : t("client_payment.before_acceptance")}
       </PageTitle>
       {justAccepted && <div className="mb-6"><Alert tone="success">{t("client_invoice.just_accepted")}</Alert></div>}
-      {accepted && current && <InvoiceRequestCard processId={current.id} />}
+      {accepted && current && <InvoiceRequestCard processId={current.id} namesMissing={needsCompanyNames(current)} />}
       {payments.isPending && current && <Spinner />}
       {payments.isError && <Alert>{t("client_payment.load_error")}</Alert>}
       <div className="flex flex-col gap-6">
@@ -123,10 +125,11 @@ export default function ClientPayment() {
 }
 
 /** Pedido da fatura para pagamento: um por proposta aceite; a equipa recebe um aviso por email. */
-function InvoiceRequestCard({ processId }: { processId: string }) {
+function InvoiceRequestCard({ processId, namesMissing }: { processId: string; namesMissing: boolean }) {
   const { t } = useTranslation();
   const format = useFormat();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const request = useQuery({
     queryKey: ["client-invoice-request", processId],
@@ -142,7 +145,11 @@ function InvoiceRequestCard({ processId }: { processId: string }) {
       if (error) throw error;
       await notifyTeam(processId);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["client-invoice-request", processId] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["client-invoice-request", processId] });
+      // Passo seguinte obrigatório: os 3 nomes pretendidos para a empresa.
+      if (namesMissing) navigate(CLIENT_PATHS.details, { state: { namesRequired: true } });
+    },
     onError: (e) => setError(t(errorKey(e))),
   });
 
@@ -155,6 +162,16 @@ function InvoiceRequestCard({ processId }: { processId: string }) {
           <div className="flex flex-col gap-2">
             <Alert tone="success">{t("client_invoice.requested", { date: format.dateTime(request.data) })}</Alert>
             <p className="text-sm text-muted">{t("client_invoice.requested_hint")}</p>
+            {namesMissing && (
+              <div className="mt-2 flex flex-col gap-3 rounded-md border border-line bg-background p-4">
+                <p className="font-semibold text-primary">{t("client_invoice.next_names")}</p>
+                <div>
+                  <Link to={CLIENT_PATHS.details} className="inline-flex items-center rounded-md bg-action px-4 py-2.5 font-semibold text-white hover:bg-primary">
+                    {t("client_invoice.next_names_button")}
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-4">

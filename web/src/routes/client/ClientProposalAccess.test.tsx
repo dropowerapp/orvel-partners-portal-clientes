@@ -9,7 +9,7 @@ import ClientLayout from "./ClientLayout";
 import ClientProposal from "./ClientProposal";
 
 const state = vi.hoisted(() => ({
-  accepted: false, second: false, closed: false, expired: false, failList: false,
+  accepted: false, second: false, closed: false, expired: false, failList: false, noNames: false,
   rpc: vi.fn(), invoke: vi.fn(), protectedRender: vi.fn(),
 }));
 vi.mock("../../lib/OrgProvider", () => ({ useOrg: () => ORG }));
@@ -52,6 +52,7 @@ function show(path = "/documentos") {
       { path: "/pagamento", element: <ProtectedPage /> },
       { path: "/proposta", element: <ClientProposal /> },
       { path: "/contacto", element: <p>Contacto da equipa</p> },
+      { path: "/dados", element: <p>Indicar os nomes da empresa</p> },
     ],
   }], { initialEntries: [path] });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -61,7 +62,7 @@ function show(path = "/documentos") {
 
 beforeEach(() => {
   sessionStorage.clear();
-  Object.assign(state, { accepted: false, second: false, closed: false, expired: false, failList: false });
+  Object.assign(state, { accepted: false, second: false, closed: false, expired: false, failList: false, noNames: false });
   state.protectedRender.mockReset();
   state.rpc.mockReset();
   state.invoke.mockReset();
@@ -71,7 +72,7 @@ beforeEach(() => {
       data: state.failList ? null : (state.second ? ["first", "second"] : ["first"]).map((id) => ({
         id, proposal_accepted: id === "first" && state.accepted, status: "proposal_sent", plan_name: null,
         completed_at: null, cancelled_at: state.closed ? "2026-11-18" : null, created_at: "2026-11-18",
-        company_name_options: [], includes_bank_account: false, bank_account_id: null, bank_details_released_at: null,
+        company_name_options: id === "first" && state.accepted && !state.noNames ? ["Alfa", "Beta", "Gama"] : [], includes_bank_account: false, bank_account_id: null, bank_details_released_at: null,
       })), error: state.failList ? new Error("network") : null,
     };
     if (name === "get_acceptance_text") return { data: "Texto da proposta a aceitar.", error: null };
@@ -119,6 +120,23 @@ describe("proposta antes do acompanhamento", () => {
     expect(router.state.location.pathname).toBe("/proposta");
     expect(state.protectedRender).not.toHaveBeenCalledWith("second");
     expect(await screen.findByText("ORV-2026-second")).toBeInTheDocument();
+  });
+
+  it("depois de aceitar, sem os 3 nomes da empresa, o acompanhamento leva ao formulário dos nomes", async () => {
+    state.accepted = true;
+    state.noNames = true;
+    const router = show("/documentos");
+    expect(await screen.findByText("Indicar os nomes da empresa")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/dados");
+    expect(state.protectedRender).not.toHaveBeenCalled();
+  });
+
+  it("sem os nomes, o pagamento (pedido de fatura) continua acessível", async () => {
+    state.accepted = true;
+    state.noNames = true;
+    const router = show("/pagamento");
+    expect(await screen.findByText("Acompanhamento de first")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/pagamento");
   });
 
   it("falha a obter autorização não mostra dados nem encaminha como se estivesse aceite", async () => {

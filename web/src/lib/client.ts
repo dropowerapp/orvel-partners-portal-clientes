@@ -80,6 +80,17 @@ export function localized(text: Record<string, string> | null | undefined, local
   return text[locale] ?? text["pt-PT"] ?? Object.values(text)[0] ?? "";
 }
 
+/** Número de nomes pretendidos que o cliente tem de indicar (por ordem de preferência). */
+export const COMPANY_NAMES_REQUIRED = 3;
+
+/** Depois de aceitar, o cliente tem de indicar os nomes da empresa antes de usar o resto do portal. */
+export function needsCompanyNames(
+  process: Pick<ClientPortalProcess, "proposal_accepted" | "company_name_options" | "completed_at" | "cancelled_at"> | undefined,
+): boolean {
+  if (!process || !process.proposal_accepted || process.completed_at || process.cancelled_at) return false;
+  return process.company_name_options.length < COMPANY_NAMES_REQUIRED;
+}
+
 export type PendingKind = "accept_proposal" | "send_documents" | "fix_documents" | "pay" | "company_names";
 
 export interface PendingItem {
@@ -106,7 +117,7 @@ export function pendingForClient(input: {
   if (rejected > 0) items.push({ kind: "fix_documents", count: rejected });
   const pending = requests.filter((r) => r.status === "pending").length;
   if (pending > 0) items.push({ kind: "send_documents", count: pending });
-  if (process.company_name_options.length === 0) items.push({ kind: "company_names" });
+  if (process.company_name_options.length < COMPANY_NAMES_REQUIRED) items.push({ kind: "company_names" });
   return items;
 }
 

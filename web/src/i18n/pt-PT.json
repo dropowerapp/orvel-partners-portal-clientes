@@ -73,7 +73,7 @@
       "pay": "Fazer o pagamento",
       "fix_documents": "Corrigir documentos rejeitados: {{count}}",
       "send_documents": "Enviar documentos: {{count}}",
-      "company_names": "Indicar 2 ou 3 nomes para a empresa"
+      "company_names": "Indicar os 3 nomes para a empresa"
     },
     "timeline_title": "O seu percurso",
     "see_all": "Ver tudo",
@@ -673,7 +673,9 @@
     "button": "Solicitar fatura para pagamento",
     "requested": "Pedido enviado a {{date}}.",
     "requested_hint": "A nossa equipa vai enviar-lhe a fatura por email. Se tiver alguma dúvida, fale connosco pelo WhatsApp.",
-    "just_accepted": "Proposta aceite. Obrigado! A nossa equipa já foi avisada."
+    "just_accepted": "Proposta aceite. Obrigado! A nossa equipa já foi avisada.",
+    "next_names": "Passo seguinte: indique os 3 nomes pretendidos para a sua empresa.",
+    "next_names_button": "Indicar os nomes da empresa"
   },
   "whatsapp": {
     "label": "WhatsApp",
@@ -708,12 +710,16 @@
     "email_hint": "É o email com que entra no portal. Para o alterar, fale connosco.",
     "saved": "Dados guardados.",
     "names_title": "Nomes pretendidos para a empresa",
-    "names_intro": "Indique duas ou três alternativas, por ordem de preferência, caso o primeiro nome não esteja disponível.",
+    "names_intro": "Indique três nomes diferentes, por ordem de preferência. Usamos o seguinte se o anterior não estiver disponível.",
     "names_saved": "Nomes guardados.",
     "people_title": "Pessoas no processo",
     "people_intro": "O titular e os dependentes (cônjuge, filhos). Para cada pessoa pedimos os documentos necessários.",
     "person_incomplete": "Falta a nacionalidade e a data de nascimento",
-    "remove_question": "Remover esta pessoa do processo?"
+    "remove_question": "Remover esta pessoa do processo?",
+    "names_required": "Falta só este passo: indique os 3 nomes pretendidos para a sua empresa. Depois disso, tem acesso a todo o acompanhamento do processo.",
+    "name_first": "1.º nome (o preferido)",
+    "name_preference": "{{n}}.º nome",
+    "names_submit": "Guardar os 3 nomes e continuar"
   },
   "team_timeline": {
     "intro": "Percurso do cliente ({{percent}}% concluído). O cliente vê os passos, as datas e as notas no portal. Os passos automáticos avançam sozinhos.",
@@ -781,7 +787,8 @@
     "holder_relationship_locked": "O titular do processo não muda.",
     "holder_cannot_be_deleted": "O titular do processo não pode ser removido.",
     "person_has_documents": "Esta pessoa já tem documentos enviados e não pode ser removida. Fale connosco.",
-    "company_names_count": "Indique entre um e três nomes.",
+    "company_names_count": "Indique os 3 nomes, por ordem de preferência.",
+    "company_names_duplicate": "Os 3 nomes têm de ser diferentes.",
     "invalid_request": "Pedido inválido. Atualize a página e tente novamente.",
     "server_error": "Ocorreu um erro no servidor. Tente novamente daqui a pouco.",
     "document_file_type": "Escolha um ficheiro PDF, JPG ou PNG.",

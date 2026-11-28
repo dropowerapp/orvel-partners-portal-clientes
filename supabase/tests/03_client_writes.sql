@@ -73,12 +73,20 @@ select lives_ok($$ select public.delete_person((select id from public.people whe
   'apaga um dependente sem documentos');
 
 -- Nomes da empresa
-select lives_ok($$ select public.set_company_names(tests.id('proc_a'), array[' Alfa Trading ', 'alfa trading', 'Beta FZ', '']) $$,
-  'grava nomes pretendidos');
-select is((select company_name_options from public.processes where id = tests.id('proc_a')), array['Alfa Trading', 'Beta FZ'],
-  'remove vazios e repetidos');
+select lives_ok($$ select public.set_company_names(tests.id('proc_a'), array[' Gama Holding ', 'Alfa Trading', 'Beta FZ', '']) $$,
+  'grava os 3 nomes pretendidos');
+select is((select company_name_options from public.processes where id = tests.id('proc_a')), array['Gama Holding', 'Alfa Trading', 'Beta FZ'],
+  'limpa espaços e mantém a ordem de preferência');
+select throws_ok($$ select public.set_company_names(tests.id('proc_a'), array['Alfa', 'Beta']) $$, 'P0001', 'company_names_count',
+  'tem de indicar os 3 nomes');
+select throws_ok($$ select public.set_company_names(tests.id('proc_a'), array['Alfa', 'Beta', '  ']) $$, 'P0001', 'company_names_count',
+  'nome vazio não conta');
 select throws_ok($$ select public.set_company_names(tests.id('proc_a'), array['A', 'B', 'C', 'D']) $$, 'P0001', 'company_names_count',
   'no máximo 3 nomes');
+select throws_ok($$ select public.set_company_names(tests.id('proc_a'), array['Alfa Trading', 'alfa trading', 'Beta FZ']) $$, 'P0001', 'company_names_duplicate',
+  'os 3 nomes têm de ser diferentes');
+select is((select company_name_options from public.processes where id = tests.id('proc_a')), array['Gama Holding', 'Alfa Trading', 'Beta FZ'],
+  'um pedido recusado não altera os nomes guardados');
 
 -- Upload: só no caminho do próprio pedido, e o ficheiro tem de existir no Storage
 select tests.logout();
@@ -115,7 +123,7 @@ select throws_ok($$ update public.proposals set status = 'accepted', accepted_at
 -- Processo concluído: o cliente deixa de poder alterar
 update public.processes set completed_at = now() where id = tests.id('proc_a');
 select tests.login('client_a');
-select throws_ok($$ select public.set_company_names(tests.id('proc_a'), array['Gama']) $$, 'P0001', 'process_closed',
+select throws_ok($$ select public.set_company_names(tests.id('proc_a'), array['Gama', 'Delta', 'Épsilon']) $$, 'P0001', 'process_closed',
   'processo concluído fica só de leitura para o cliente');
 
 select * from finish();
