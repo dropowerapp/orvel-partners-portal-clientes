@@ -48,5 +48,41 @@
       "intro": "{client} pediu a fatura para pagamento da proposta {reference}.",
       "next": "Prepare a fatura e envie-a para {email}. Depois registe o pagamento no separador Pagamentos do processo."
     }
+  },
+  "client": {
+    "button": "Entrar no portal",
+    "footer": "Aviso automático do portal {org}. Por segurança, os documentos nunca seguem em anexo: estão sempre no portal. Para qualquer questão, responda a este email ou escreva para {contact}.",
+    "reason": "Motivo",
+    "for_person": "De {person}",
+    "client_document_rejected": {
+      "subject_one": "Precisamos que envie de novo um documento",
+      "subject_other": "Precisamos que envie de novo {count} documentos",
+      "title": "Documento a enviar de novo",
+      "intro": "Revimos os documentos que enviou e precisamos que envie de novo:",
+      "next": "Entre no portal, abra Documentos e envie o novo ficheiro. Se tiver dúvidas, responda a este email."
+    },
+    "client_document_issued": {
+      "subject_one": "Tem um documento novo no portal",
+      "subject_other": "Tem {count} documentos novos no portal",
+      "title": "Documentos novos no portal",
+      "intro": "A equipa {org} disponibilizou no portal:",
+      "next": "Entre no portal e abra Documentos para os ver e descarregar."
+    },
+    "client_weekly_reminder": {
+      "subject_one": "Falta um passo da sua parte",
+      "subject_other": "Faltam {count} passos da sua parte",
+      "title": "O que falta da sua parte",
+      "intro": "Para avançarmos com o seu processo, falta da sua parte:",
+      "next": "Entre no portal para tratar destes passos. Se já o fez, pode ignorar este email."
+    },
+    "pending": {
+      "accept_proposal": "Ver e aceitar a proposta",
+      "fix_documents_one": "Enviar de novo 1 documento recusado",
+      "fix_documents_other": "Enviar de novo {count} documentos recusados",
+      "send_documents_one": "Enviar 1 documento",
+      "send_documents_other": "Enviar {count} documentos",
+      "company_names": "Indicar os 3 nomes para a empresa",
+      "visa_details": "Preencher os dados para o visto"
+    }
   }
 }

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ACCEPTED_FILES, type DocumentRequest, type PortalDocument, type RequestStatus, documentCounts, fileSize } from "../lib/documents";
 import { localized } from "../lib/client";
 import { errorKey } from "../lib/errors";
+import { notifyClient } from "../lib/notifyClient";
 import { supabase } from "../lib/supabase";
 import { openDownload } from "../lib/download";
 import { useFormat } from "../lib/teamData";
@@ -93,6 +94,7 @@ function DocumentVisibility({ document, onChange }: { document: PortalDocument; 
     try {
       const { error } = await supabase.rpc("set_document_visibility", { p_document_id: document.id, p_visible: !document.visible_to_client });
       if (error) throw error;
+      if (!document.visible_to_client) notifyClient(document.process_id);
       await onChange();
     } catch (e) { setError(errorKey(e)); } finally { setBusy(false); }
   }}>{t(document.visible_to_client ? "documents.make_internal" : "documents.make_visible")}</Button>

@@ -8,6 +8,7 @@ import { useDocumentOptions, useDocuments } from "../../../lib/documentData";
 import { type DocumentRequest, type PortalDocument, documentPath, latestDocument, validateDocumentFile } from "../../../lib/documents";
 import { localized } from "../../../lib/client";
 import { errorKey } from "../../../lib/errors";
+import { notifyClient } from "../../../lib/notifyClient";
 import { supabase } from "../../../lib/supabase";
 import { useProcess } from "./ProcessLayout";
 
@@ -55,6 +56,7 @@ function ReviewRow({ request, documents, closed, refresh }: { request: DocumentR
         ? await supabase.rpc("remove_document_request", { p_request_id: request.id })
         : await supabase.rpc("review_document_request", { p_request_id: request.id, p_document_id: latest?.id, p_status: status, p_reason: reason.trim() || null });
       if (error) throw error;
+      if (status === "rejected") notifyClient(request.process_id);
       setRejecting(false); setReason(""); await refresh();
     } catch (e) { setError(errorKey(e)); } finally { setBusy(false); }
   };
@@ -128,6 +130,7 @@ function DocumentForm({ kind, onComplete, onCancel }: { kind: "request" | "issue
         const { error } = await supabase.rpc("register_issued_document", { p_process_id: process.id, p_type_id: type, p_person_id: person || null,
           p_storage_path: uploaded!.path, p_file_name: uploaded!.name, p_title: title.trim() || null, p_issued_on: issuedOn || null, p_expires_on: expiresOn || null, p_visible: visible });
         if (error) throw error;
+        if (visible) notifyClient(process.id);
       }
       await onComplete();
     } catch (e) { setError(errorKey(e)); } finally { setBusy(false); }

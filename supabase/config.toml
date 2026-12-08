@@ -449,6 +449,11 @@ verify_jwt = true
 [functions.notify-team]
 verify_jwt = true
 
+# Avisos ao cliente: a tarefa agendada usa o segredo CLIENT_NOTICES_SECRET; as chamadas da equipa
+# são validadas pelo token da sessão e pela base de dados (admin da organização).
+[functions.notify-client]
+verify_jwt = false
+
 # Tarefa interna: autenticação por segredo dedicado, nunca por token de um cliente.
 # Desligada por omissão através de RETENTION_ENABLED=false. Não cria um agendamento.
 [functions.purge-documents]

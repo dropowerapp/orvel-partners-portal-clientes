@@ -262,6 +262,155 @@ ${
   };
 }
 
+export type ClientNoticeTemplate = "client_document_rejected" | "client_document_issued" | "client_weekly_reminder";
+export const CLIENT_NOTICE_TEMPLATES: ClientNoticeTemplate[] = [
+  "client_document_rejected",
+  "client_document_issued",
+  "client_weekly_reminder",
+];
+
+/** Um aviso em fila (payload da base de dados). */
+export interface ClientNoticePayload {
+  document?: string | null;
+  person?: string | null;
+  reason?: string | null;
+  items?: { kind: string; count?: number }[];
+}
+
+export interface ClientNoticeInput {
+  template: ClientNoticeTemplate;
+  org: OrgBranding;
+  locale: string | null;
+  to: { email: string; name?: string | null };
+  /** Avisos do mesmo tipo e processo, juntos num só email. */
+  payloads: ClientNoticePayload[];
+  portal: string;
+  supabaseUrl?: string;
+}
+
+const PENDING_KINDS = ["accept_proposal", "fix_documents", "send_documents", "company_names", "visa_details"];
+
+/** Linhas da lista do email (texto já traduzido): documento + pessoa/motivo, ou passos pendentes. */
+export function clientNoticeLines(
+  template: ClientNoticeTemplate,
+  locale: string | null,
+  payloads: ClientNoticePayload[],
+): { main: string; detail: string | null }[] {
+  if (template === "client_weekly_reminder") {
+    const items = payloads.flatMap((p) => p.items ?? []).filter((i) => PENDING_KINDS.includes(i.kind));
+    const seen = new Set<string>();
+    return items.filter((i) => !seen.has(i.kind) && seen.add(i.kind)).map((i) => {
+      const counted = i.kind === "fix_documents" || i.kind === "send_documents";
+      const key = counted ? `client.pending.${i.kind}_${i.count === 1 ? "one" : "other"}` : `client.pending.${i.kind}`;
+      return { main: t(locale, key, { count: i.count ?? 0 }), detail: null };
+    });
+  }
+  return payloads.map((p) => {
+    const details = [
+      p.person ? t(locale, "client.for_person", { person: p.person }) : null,
+      template === "client_document_rejected" && p.reason ? `${t(locale, "client.reason")}: ${p.reason}` : null,
+    ].filter(Boolean);
+    return { main: p.document || "—", detail: details.length ? details.join(" · ") : null };
+  });
+}
+
+/** Aviso ao cliente (documento recusado, documento novo, lembrete semanal), com o botão para o portal. */
+export function buildClientEmail(input: ClientNoticeInput): EmailMessage {
+  const { template, org, locale, to } = input;
+  const lines = clientNoticeLines(template, locale, input.payloads);
+  if (lines.length === 0) throw new Error("empty_notice");
+  const contact = org.contact_email ?? org.email_reply_to;
+  const vars = { org: org.name, count: lines.length, contact };
+  const greeting = to.name ? t(locale, "common.greeting", { name: to.name }) : t(locale, "common.greeting_anonymous");
+  const title = t(locale, `client.${template}.title`, vars);
+  const intro = t(locale, `client.${template}.intro`, vars);
+  const next = t(locale, `client.${template}.next`, vars);
+  const subject = t(locale, `client.${template}.subject_${lines.length === 1 ? "one" : "other"}`, vars);
+  const button = t(locale, "client.button");
+  const signature = t(locale, "common.signature", vars);
+  const footer = t(locale, "client.footer", vars);
+  const link = input.portal;
+
+  const primary = color(org, "primary", "#0b1628");
+  const action = color(org, "action", "#1e3a5f");
+  const background = color(org, "background", "#f4f6f9");
+  const line = color(org, "line", "#d5dae2");
+  const font = `${org.theme?.font?.family ? `'${escapeHtml(org.theme.font.family)}', ` : ""}Arial, Helvetica, sans-serif`;
+  const logo = logoUrl(org, input.supabaseUrl);
+  const header = logo
+    ? `<tr><td style="background:#ffffff;padding:20px 28px;border-bottom:1px solid ${line}"><img src="${escapeHtml(logo)}" alt="${
+      escapeHtml(org.name)
+    }" height="36" style="display:block;height:36px;width:auto;border:0"></td></tr>`
+    : `<tr><td style="background:${primary};padding:20px 28px"><span style="color:#ffffff;font-size:18px;font-weight:600">${
+      escapeHtml(org.name)
+    }</span></td></tr>`;
+  const list = lines.map((l) =>
+    `<li style="margin:0 0 8px"><strong>${escapeHtml(l.main)}</strong>${
+      l.detail ? `<br><span style="color:#4b5563;font-size:14px">${escapeHtml(l.detail)}</span>` : ""
+    }</li>`
+  ).join("\n");
+
+  const html = `<!doctype html>
+<html lang="${escapeHtml(locale ?? "pt-PT")}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${
+    escapeHtml(title)
+  }</title></head>
+<body style="margin:0;padding:0;background:${background};font-family:${font};color:#1f2937">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${background};padding:24px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${line};border-radius:8px;overflow:hidden">
+${header}
+<tr><td style="padding:28px">
+<h1 style="margin:0 0 16px;font-size:20px;color:${primary}">${escapeHtml(title)}</h1>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${escapeHtml(greeting)}</p>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${escapeHtml(intro)}</p>
+<ul style="margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.5">
+${list}
+</ul>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.5">${escapeHtml(next)}</p>
+<p style="margin:0 0 24px"><a href="${
+    escapeHtml(link)
+  }" style="display:inline-block;background:${action};color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:6px">${
+    escapeHtml(button)
+  }</a></p>
+<p style="margin:0;font-size:15px;line-height:1.5">${escapeHtml(signature)}</p>
+</td></tr>
+<tr><td style="padding:16px 28px;border-top:1px solid ${line};font-size:12px;line-height:1.5;color:#6b7280">${
+    escapeHtml(footer)
+  }</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+  const text = [
+    greeting,
+    "",
+    intro,
+    "",
+    ...lines.map((l) => `- ${l.main}${l.detail ? ` (${l.detail})` : ""}`),
+    "",
+    next,
+    "",
+    `${button}: ${link}`,
+    "",
+    signature,
+    "",
+    "--",
+    footer,
+  ].join("\n");
+
+  return {
+    to: { email: to.email, ...(to.name ? { name: to.name } : {}) },
+    from: { email: org.email_from_address, name: org.email_from_name },
+    replyTo: { email: org.email_reply_to },
+    subject,
+    html,
+    text,
+    tags: { type: template, org: org.slug },
+  };
+}
+
 export interface SendEnv {
   RESEND_API_KEY?: string;
   EMAIL_MODE?: string;
