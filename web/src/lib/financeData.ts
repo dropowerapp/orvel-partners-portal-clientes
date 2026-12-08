@@ -79,9 +79,13 @@ export interface ProcessLabel {
   client_name: string;
   plan_name: string | null;
   sale_price_aed: number | null;
+  /** Processo de teste: não conta no Financeiro. */
+  excluded: boolean;
 }
 
-/** Receitas (pagamentos), vendas (propostas aceites) e nomes dos processos, para o dashboard. */
+/** Receitas (pagamentos), vendas (propostas aceites) e nomes dos processos, para o dashboard.
+ * Os processos marcados como teste (process_internal.exclude_from_finance) ficam de fora das
+ * vendas e dos pagamentos; `excluded` serve para tirar também os custos deles. */
 export function useFinanceSources() {
   const org = useOrg();
   return useQuery({
@@ -92,13 +96,14 @@ export function useFinanceSources() {
         supabase.from("proposals").select("process_id, reference, plans, chosen_plan, accepted_at").eq("organization_id", org.id)
           .eq("status", "accepted"),
         supabase.from("processes").select("id, plan_name, client:clients(full_name)").eq("organization_id", org.id),
-        supabase.from("process_internal").select("process_id, sale_price_aed").eq("organization_id", org.id),
+        supabase.from("process_internal").select("process_id, sale_price_aed, exclude_from_finance").eq("organization_id", org.id),
       ]);
       for (const r of [payments, proposals, processes, internal]) if (r.error) throw r.error;
       const salePrice = new Map<string, number | null>(
         (internal.data ?? []).map((r) => [r.process_id as string, r.sale_price_aed === null ? null : Number(r.sale_price_aed)]),
       );
-      const sales: SaleLite[] = (proposals.data ?? []).map((p) => ({
+      const excluded = new Set((internal.data ?? []).filter((r) => r.exclude_from_finance).map((r) => r.process_id as string));
+      const sales: SaleLite[] = (proposals.data ?? []).filter((p) => !excluded.has(p.process_id as string)).map((p) => ({
         process_id: p.process_id as string,
         reference: p.reference as string,
         accepted_on: String(p.accepted_at ?? "").slice(0, 10),
@@ -108,10 +113,11 @@ export function useFinanceSources() {
         const client = p.client as unknown as { full_name: string } | { full_name: string }[] | null;
         const name = Array.isArray(client) ? client[0]?.full_name : client?.full_name;
         const sale = sales.find((s) => s.process_id === p.id);
-        return { id: p.id as string, client_name: name ?? "—", plan_name: p.plan_name as string | null, sale_price_aed: sale?.price_aed ?? salePrice.get(p.id as string) ?? null };
+        return { id: p.id as string, client_name: name ?? "—", plan_name: p.plan_name as string | null, sale_price_aed: sale?.price_aed ?? salePrice.get(p.id as string) ?? null, excluded: excluded.has(p.id as string) };
       });
       return {
-        payments: (payments.data ?? []).map((p) => ({
+        excluded,
+        payments: (payments.data ?? []).filter((p) => !excluded.has(p.process_id as string)).map((p) => ({
           ...p,
           amount_aed: Number(p.amount_aed),
           amount_paid_aed: Number(p.amount_paid_aed),

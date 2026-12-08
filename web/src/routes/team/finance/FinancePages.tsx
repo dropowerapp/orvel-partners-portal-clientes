@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 import { ConfirmButton } from "../../../components/ConfirmButton";
-import { Alert, Button, Card, PageTitle, SelectField, Spinner, TextField } from "../../../components/ui";
+import { Alert, Badge, Button, Card, PageTitle, SelectField, Spinner, TextField } from "../../../components/ui";
 import { errorKey } from "../../../lib/errors";
 import {
   type CategoryRow,
@@ -110,23 +110,27 @@ export function FinanceDashboard() {
   if (expenses.isPending || categories.isPending || sources.isPending) return <Spinner />;
   if (expenses.isError || categories.isError || sources.isError) return <Alert>{t("finance.load_error")}</Alert>;
 
-  const s = summarize({ expenses: expenses.data, payments: sources.data.payments, sales: sources.data.sales, period });
+  // Processos de teste ficam de fora (vendas e pagamentos já vêm filtrados).
+  const counted = expenses.data.filter((e) => !e.process_id || !sources.data.excluded.has(e.process_id));
+  const s = summarize({ expenses: counted, payments: sources.data.payments, sales: sources.data.sales, period });
   const categoryName = (id: string) => categories.data.find((c) => c.id === id)?.name ?? "—";
   const maxMonth = Math.max(1, ...s.months.map((m) => Math.max(m.received, m.costsReal + m.costsEstimated)));
   const maxCategory = Math.max(1, ...s.byCategory.map((c) => c.real + c.estimated));
 
   // Clientes com venda ou custos no período.
   const rows = sources.data.processes
+    .filter((p) => !p.excluded)
     .map((p) => {
-      const own = expenses.data.filter((e) => e.process_id === p.id);
+      const own = counted.filter((e) => e.process_id === p.id);
       const sale = sources.data.sales.find((x) => x.process_id === p.id);
-      return { p, sale, own, margin: processMargin(p.sale_price_aed, own) };
+      // Sem proposta aceite não há venda: o preço do Interno é só uma intenção.
+      return { p, sale, own, margin: processMargin(sale ? p.sale_price_aed : null, own) };
     })
     .filter((r) => inPeriod(r.sale?.accepted_on, period) || r.own.some((e) => inPeriod(e.expense_on, period)))
     .sort((a, b) => (b.sale?.price_aed ?? 0) - (a.sale?.price_aed ?? 0));
 
   const exportExpenses = () => {
-    const list = expenses.data.filter((e) => inPeriod(e.expense_on, period));
+    const list = counted.filter((e) => inPeriod(e.expense_on, period));
     downloadCsv(`custos-${period.from}-${period.to}.csv`, toCsv([
       [t("finance.csv.date"), t("finance.csv.status"), t("finance.csv.category"), t("finance.csv.client"), t("finance.csv.description"),
         t("finance.csv.supplier"), t("finance.csv.amount"), t("finance.csv.currency"), t("finance.csv.fx_rate"), t("finance.csv.amount_aed"),
@@ -229,10 +233,13 @@ export function FinanceDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map(({ p, margin }) => (
+                {rows.map(({ p, sale, margin }) => (
                   <tr key={p.id}>
-                    <td className="py-2 pr-3 font-semibold text-primary">{p.client_name}</td>
-                    <td className="py-2 pr-3 text-right">{format.aed(p.sale_price_aed)}</td>
+                    <td className="py-2 pr-3 font-semibold text-primary">
+                      {p.client_name}
+                      {!sale && <span className="ml-2"><Badge tone="warning">{t("finance.proposal_pending")}</Badge></span>}
+                    </td>
+                    <td className="py-2 pr-3 text-right">{sale ? format.aed(p.sale_price_aed) : "—"}</td>
                     <td className="py-2 pr-3 text-right">{format.aed(margin.costsReal)}</td>
                     <td className="py-2 pr-3 text-right">{format.aed(margin.costsEstimated)}</td>
                     <td className="py-2 pr-3 text-right">{format.aed(margin.marginReal)}</td>
@@ -295,7 +302,8 @@ export function FinanceExpenses() {
   if (expenses.isError || categories.isError || sources.isError) return <Alert>{t("finance.load_error")}</Alert>;
 
   const list = expenses.data.filter((e) =>
-    inPeriod(e.expense_on, period)
+    (!e.process_id || !sources.data.excluded.has(e.process_id))
+    && inPeriod(e.expense_on, period)
     && (!filters.category || e.category_id === filters.category)
     && (!filters.status || e.status === filters.status)
     && (!filters.scope || (filters.scope === "company" ? !e.process_id : !!e.process_id))

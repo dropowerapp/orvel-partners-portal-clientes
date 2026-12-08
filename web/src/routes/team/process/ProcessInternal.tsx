@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "../../../components/ConfirmButton";
-import { Alert, Button, Card, DataList, SelectField, Spinner, TextAreaField, TextField } from "../../../components/ui";
+import { Alert, Button, Card, CheckboxField, DataList, SelectField, Spinner, TextAreaField, TextField } from "../../../components/ui";
 import { errorKey } from "../../../lib/errors";
 import { useOrg } from "../../../lib/OrgProvider";
 import { supabase } from "../../../lib/supabase";
@@ -22,6 +22,7 @@ interface InternalRow {
   partner_id: string | null;
   sale_price_aed: number | null;
   invoice_issuer: string | null;
+  exclude_from_finance: boolean;
 }
 
 interface InternalValues {
@@ -29,6 +30,7 @@ interface InternalValues {
   partner_id: string;
   sale_price_aed: string;
   invoice_issuer: string;
+  exclude_from_finance: boolean;
 }
 
 type Message = { tone: "success" | "error"; text: string } | null;
@@ -43,7 +45,7 @@ export default function ProcessInternal() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("process_internal")
-        .select("manager_user_id, partner_id, sale_price_aed, invoice_issuer")
+        .select("manager_user_id, partner_id, sale_price_aed, invoice_issuer, exclude_from_finance")
         .eq("process_id", process.id)
         .maybeSingle();
       if (error) throw error;
@@ -59,7 +61,9 @@ export default function ProcessInternal() {
       {internal.isSuccess && (
         <InternalForm key={JSON.stringify(internal.data)} data={internal.data} onSaved={() => void internal.refetch()} />
       )}
-      {internal.isSuccess && <ProcessExpensesCard salePrice={internal.data?.sale_price_aed ?? null} />}
+      {internal.isSuccess && (
+        <ProcessExpensesCard salePrice={internal.data?.sale_price_aed ?? null} excluded={!!internal.data?.exclude_from_finance} />
+      )}
       <NotesCard />
     </div>
   );
@@ -87,6 +91,7 @@ function InternalForm({ data, onSaved }: { data: InternalRow | null; onSaved: ()
       partner_id: data?.partner_id ?? "",
       sale_price_aed: data?.sale_price_aed === null || data?.sale_price_aed === undefined ? "" : String(data.sale_price_aed),
       invoice_issuer: data?.invoice_issuer ?? "",
+      exclude_from_finance: !!data?.exclude_from_finance,
     },
   });
 
@@ -101,6 +106,7 @@ function InternalForm({ data, onSaved }: { data: InternalRow | null; onSaved: ()
         partner_cost_aed: null,
         sale_price_aed: sale,
         invoice_issuer: v.invoice_issuer.trim() || null,
+        exclude_from_finance: v.exclude_from_finance,
         other_costs: [],
       };
       const { error } = data
@@ -149,6 +155,7 @@ function InternalForm({ data, onSaved }: { data: InternalRow | null; onSaved: ()
             />
             <TextField label={t("internal.invoice_issuer")} {...register("invoice_issuer")} />
           </div>
+          <CheckboxField label={t("internal.exclude_from_finance")} hint={t("internal.exclude_from_finance_hint")} {...register("exclude_from_finance")} />
         </fieldset>
         {!closed && (
           <div>
@@ -163,7 +170,7 @@ function InternalForm({ data, onSaved }: { data: InternalRow | null; onSaved: ()
 }
 
 /** Custos deste processo (Financeiro): previstos e reais, com a margem. */
-function ProcessExpensesCard({ salePrice }: { salePrice: number | null }) {
+function ProcessExpensesCard({ salePrice, excluded }: { salePrice: number | null; excluded: boolean }) {
   const { t } = useTranslation();
   const format = useFormat();
   const { process, closed } = useProcess();
@@ -174,6 +181,7 @@ function ProcessExpensesCard({ salePrice }: { salePrice: number | null }) {
   const [message, setMessage] = useState<Message>(null);
   if (expenses.isPending || categories.isPending || sources.isPending) return <Spinner />;
   if (expenses.isError || categories.isError || sources.isError) return <Alert>{t("finance.load_error")}</Alert>;
+  const accepted = sources.data.sales.some((x) => x.process_id === process.id);
   const sale = salePrice ?? sources.data.processes.find((p) => p.id === process.id)?.sale_price_aed ?? null;
   const margin = processMargin(sale, expenses.data);
   return (
@@ -184,6 +192,8 @@ function ProcessExpensesCard({ salePrice }: { salePrice: number | null }) {
       )}
     >
       <div className="flex flex-col gap-4">
+        {excluded && <Alert tone="info">{t("internal.excluded_notice")}</Alert>}
+        {!excluded && !accepted && <Alert tone="info">{t("internal.pending_notice")}</Alert>}
         {message && <Alert tone={message.tone}>{message.text}</Alert>}
         <DataList
           items={[

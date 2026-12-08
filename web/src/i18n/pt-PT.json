@@ -526,7 +526,11 @@
     "note_remove_question": "Remover esta nota?",
     "note_remove_confirm": "Sim, remover",
     "costs_title": "Custos e margem deste processo",
-    "sale_price_hint": "Se ficar vazio, usa o valor do plano da proposta aceite."
+    "sale_price_hint": "Se ficar vazio, usa o valor do plano da proposta aceite.",
+    "exclude_from_finance": "Conta de teste: não contar no Financeiro",
+    "exclude_from_finance_hint": "As vendas, os pagamentos e os custos deste processo ficam fora do resumo, da lista de custos e das exportações.",
+    "excluded_notice": "Processo marcado como conta de teste: estes valores não entram no Financeiro.",
+    "pending_notice": "A proposta ainda não foi aceite: a venda e a margem são só uma previsão e não entram nas vendas do Financeiro."
   },
   "activity": {
     "title": "Atividade",
@@ -1127,7 +1131,8 @@
       "receipt_size": "O comprovativo não pode ultrapassar 10 MB.",
       "receipt_upload": "O custo ficou guardado, mas o comprovativo não foi carregado. Tente carregá-lo outra vez."
     },
-    "by_client_hint": "Clientes com venda ou custos neste período. Os valores são o total de cada processo, desde o início."
+    "by_client_hint": "Clientes com venda ou custos neste período. Os valores são o total de cada processo, desde o início.",
+    "proposal_pending": "Proposta pendente"
   },
   "visa": {
     "title": "Dados para o visto",

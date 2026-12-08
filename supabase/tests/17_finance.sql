@@ -86,5 +86,13 @@ select tests.login('staff_y', 'aal2');
 select throws_ok($$ select public.generate_recurring_expenses(tests.id('org_x')) $$, 'P0002', 'not_found',
   'outra organização não gera custos');
 
+-- Processo de teste: marca só visível à equipa
+select tests.login('staff_x', 'aal2');
+select lives_ok($$ update public.process_internal set exclude_from_finance = true where process_id = tests.id('proc_a') $$,
+  'equipa marca o processo como teste (fora do Financeiro)');
+select tests.login('client_a');
+select is_empty($$ select 1 from public.process_internal $$, 'cliente não vê a marca');
+select tests.logout();
+
 select * from finish();
 rollback;
