@@ -36,6 +36,16 @@ body { margin: 0; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), select { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+/* Caixas de seleção: seta própria, afastada da margem direita (igual em todos os browsers). */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23546275' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8l4.5 4.5L14.5 8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 1.1rem;
+}
 :focus-visible { outline: 2px solid var(--org-action); outline-offset: 4px; }
 .portal-shell { min-height: 100dvh; background: var(--org-background); }
 .skip-link { position: fixed; left: 1rem; top: -5rem; z-index: 100; background: white; padding: .75rem; }
