@@ -60,7 +60,8 @@ export function portalRows(table: string, client: DemoClientRow): Row[] {
   }));
   process.deadlines = deadlines as never[];
   const tables: Record<string, Row[]> = {
-    processes: [process], people: [person, companion], document_requests: requests, documents: [...documents, issued],
+    processes: [process], people: [person, companion], document_requests: requests,
+    person_visa_details: [{ id: person.id + "-visa", person_id: person.id, organization_id: org, process_id: processId, father_name: "José Exemplo", mother_name: "Maria Exemplo", marital_status: "married", religion: "Católica", monthly_salary_aed: 25000 }], documents: [...documents, issued],
     document_types: types, payments, timeline_steps: steps, deadlines,
     proposals: [{ id: processId + "-proposal", organization_id: org, process_id: processId, reference: "ORV-2026-024", pdf_path: null, plans: [{ name: "Business Setup", price_aed: 24500, includes_bank_account: true }], chosen_plan: "Business Setup", status: "accepted", valid_until: day(15), sent_at: stamp(-12), accepted_at: stamp(-10), accepted_text: "Exemplo de aceitação de proposta." }],
     organizations: [{ id: org, timezone: "Asia/Dubai", proposal_ref_prefix: "ORV", default_locale: "pt-PT" }],

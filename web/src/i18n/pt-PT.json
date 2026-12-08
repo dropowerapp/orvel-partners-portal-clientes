@@ -73,7 +73,8 @@
       "pay": "Fazer o pagamento",
       "fix_documents": "Corrigir documentos rejeitados: {{count}}",
       "send_documents": "Enviar documentos: {{count}}",
-      "company_names": "Indicar os 3 nomes para a empresa"
+      "company_names": "Indicar os 3 nomes para a empresa",
+      "visa_details": "Preencher os dados para o visto"
     },
     "timeline_title": "O seu percurso",
     "see_all": "Ver tudo",
@@ -574,7 +575,8 @@
       "timeline_removed": "Passo removido: {{title}}",
       "deadline_created": "Prazo criado: {{title}}",
       "deadline_updated": "Prazo atualizado: {{title}}",
-      "invoice_requested": "Fatura pedida pelo cliente"
+      "invoice_requested": "Fatura pedida pelo cliente",
+      "person_visa_details_updated": "Dados para o visto preenchidos pelo cliente"
     }
   },
   "client_status": {
@@ -707,7 +709,7 @@
   },
   "client_details": {
     "title": "Os meus dados",
-    "intro": "Os seus dados de contacto, as pessoas incluídas no processo e os nomes pretendidos para a empresa.",
+    "intro": "Os seus dados de contacto, as pessoas incluídas no processo, os nomes pretendidos para a empresa e os dados para o visto.",
     "load_error": "Não foi possível carregar os seus dados.",
     "personal_title": "Dados pessoais e de contacto",
     "email_hint": "É o email com que entra no portal. Para o alterar, fale connosco.",
@@ -814,7 +816,10 @@
     "deadline_document_locked": "Este prazo é controlado pelo documento emitido. A renovação é confirmada ao emitir o novo documento.",
     "retention_started": "A eliminação dos documentos deste processo já começou. O processo não pode ser reaberto nem os ficheiros substituídos.",
     "retention_managed": "A eliminação de documentos é gerida pelo serviço de conservação.",
-    "proposal_not_accepted": "A fatura só pode ser pedida depois de aceitar a proposta."
+    "proposal_not_accepted": "A fatura só pode ser pedida depois de aceitar a proposta.",
+    "visa_details_required": "Preencha todos os campos: nome do pai, nome da mãe, estado civil e religião.",
+    "visa_salary_required": "Indique o salário mensal pago pela empresa dos Emirados, em AED.",
+    "salary_only_holder": "O salário só é indicado para o titular."
   },
   "demo": {
     "title": "Modo de demonstração",
@@ -1123,5 +1128,33 @@
       "receipt_upload": "O custo ficou guardado, mas o comprovativo não foi carregado. Tente carregá-lo outra vez."
     },
     "by_client_hint": "Clientes com venda ou custos neste período. Os valores são o total de cada processo, desde o início."
+  },
+  "visa": {
+    "title": "Dados para o visto",
+    "intro": "Precisamos destes dados para pedir o visto de cada pessoa. Do titular, precisamos também do salário mensal que a empresa nos Emirados lhe vai pagar. A foto da capa do passaporte envia-se em Documentos.",
+    "required": "Pagamento recebido. Para avançarmos com os vistos, preencha os dados de cada pessoa. Só depois fica disponível o resto do acompanhamento.",
+    "load_error": "Não foi possível carregar os dados para o visto.",
+    "father_name": "Nome completo do pai",
+    "mother_name": "Nome completo da mãe",
+    "marital_status": "Estado civil",
+    "religion": "Religião",
+    "salary": "Salário mensal pago pela empresa dos Emirados (AED)",
+    "salary_hint": "Valor bruto por mês, em dirhams. Exemplo: 25 000",
+    "salary_invalid": "Indique um valor maior do que zero, só com números.",
+    "choose": "Escolha uma opção",
+    "marital": {
+      "single": "Solteiro(a)",
+      "married": "Casado(a)",
+      "divorced": "Divorciado(a)",
+      "widowed": "Viúvo(a)"
+    },
+    "complete": "Preenchido",
+    "missing": "Por preencher",
+    "submit": "Guardar dados",
+    "saved": "Dados para o visto de {{name}} guardados.",
+    "team_complete": "Visto: dados completos",
+    "team_missing": "Visto: dados em falta",
+    "team_open": "Dados do visto",
+    "team_close": "Fechar dados do visto"
   }
 }

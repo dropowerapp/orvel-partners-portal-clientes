@@ -21,6 +21,10 @@ export interface ClientProcess {
 /** A API devolve só os dados mínimos antes da aceitação. A RLS protege o acompanhamento. */
 export interface ClientPortalProcess extends ClientProcess {
   proposal_accepted: boolean;
+  /** Já houve algum pagamento (total ou parcial). */
+  payment_received: boolean;
+  /** Falta alguma pessoa com os dados do visto (ou o salário do titular). */
+  visa_details_missing: boolean;
 }
 
 export interface ClientProposal {
@@ -91,7 +95,18 @@ export function needsCompanyNames(
   return process.company_name_options.length < COMPANY_NAMES_REQUIRED;
 }
 
-export type PendingKind = "accept_proposal" | "send_documents" | "fix_documents" | "pay" | "company_names";
+/** Depois do primeiro pagamento, o cliente tem de preencher os dados para o visto de cada pessoa. */
+export function needsVisaDetails(
+  process: Pick<ClientPortalProcess, "proposal_accepted" | "payment_received" | "visa_details_missing" | "completed_at" | "cancelled_at"> | undefined,
+): boolean {
+  if (!process || !process.proposal_accepted || process.completed_at || process.cancelled_at) return false;
+  return process.payment_received && process.visa_details_missing;
+}
+
+export const MARITAL_STATUSES = ["single", "married", "divorced", "widowed"] as const;
+export type MaritalStatus = (typeof MARITAL_STATUSES)[number];
+
+export type PendingKind = "accept_proposal" | "send_documents" | "fix_documents" | "pay" | "company_names" | "visa_details";
 
 export interface PendingItem {
   kind: PendingKind;
@@ -100,7 +115,8 @@ export interface PendingItem {
 
 /** O que falta da parte do cliente, por ordem de urgência. */
 export function pendingForClient(input: {
-  process: Pick<ClientProcess, "status" | "company_name_options" | "completed_at" | "cancelled_at">;
+  process: Pick<ClientProcess, "status" | "company_name_options" | "completed_at" | "cancelled_at"> &
+    Partial<Pick<ClientPortalProcess, "payment_received" | "visa_details_missing">>;
   proposals: Pick<ClientProposal, "status" | "valid_until">[];
   payments: Pick<ClientPayment, "status">[];
   requests: Pick<ClientRequest, "status">[];
@@ -118,6 +134,7 @@ export function pendingForClient(input: {
   const pending = requests.filter((r) => r.status === "pending").length;
   if (pending > 0) items.push({ kind: "send_documents", count: pending });
   if (process.company_name_options.length < COMPANY_NAMES_REQUIRED) items.push({ kind: "company_names" });
+  if (process.payment_received && process.visa_details_missing) items.push({ kind: "visa_details" });
   return items;
 }
 

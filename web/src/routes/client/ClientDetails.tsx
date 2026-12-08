@@ -1,6 +1,8 @@
-// Os meus dados: dados pessoais e de contacto, pessoas do processo (dependentes) e os 3 nomes
-// pretendidos para a empresa, por ordem de preferência (obrigatórios depois de aceitar a proposta). As escritas passam pelas funções do cliente (update_my_details,
-// save_person, delete_person, set_company_names), que validam e registam a atividade.
+// Os meus dados: dados pessoais e de contacto, pessoas do processo (dependentes), os 3 nomes
+// pretendidos para a empresa, por ordem de preferência (obrigatórios depois de aceitar a proposta), e
+// os dados para o visto de cada pessoa (obrigatórios depois do primeiro pagamento). As escritas passam
+// pelas funções do cliente (update_my_details, save_person, delete_person, set_company_names,
+// save_visa_details), que validam e registam a atividade.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -9,12 +11,15 @@ import { useNavigate } from "react-router";
 import { ConfirmButton } from "../../components/ConfirmButton";
 import { Alert, Badge, Button, Card, PageTitle, SelectField, Spinner, TextField } from "../../components/ui";
 import { useAuth } from "../../lib/AuthProvider";
-import { type ClientProcess, COMPANY_NAMES_REQUIRED, needsCompanyNames } from "../../lib/client";
+import { VisaDetailsForm, type VisaSave } from "../../components/VisaDetailsForm";
+import { type ClientPortalProcess, type ClientProcess, COMPANY_NAMES_REQUIRED, needsCompanyNames, needsVisaDetails } from "../../lib/client";
 import { useClientProcesses } from "../../lib/clientData";
 import { errorKey } from "../../lib/errors";
+import { useOrg } from "../../lib/OrgProvider";
 import { supabase } from "../../lib/supabase";
 import type { Relationship } from "../../lib/team";
 import { useFormat } from "../../lib/teamData";
+import { normalizeVisaRow, VISA_DETAILS_COLUMNS, visaComplete, type VisaDetailsRow } from "../../lib/visa";
 import { CLIENT_PATHS } from "./ClientLayout";
 
 type Message = { tone: "success" | "error"; text: string } | null;
@@ -23,6 +28,9 @@ export default function ClientDetails() {
   const { t } = useTranslation();
   const { current } = useClientProcesses();
   const closed = !!current && (!!current.completed_at || !!current.cancelled_at);
+  const namesFirst = !!current && needsCompanyNames(current);
+  const visaFirst = !!current && !namesFirst && needsVisaDetails(current);
+  const showVisa = !!current && current.proposal_accepted && current.payment_received;
   return (
     <>
       <PageTitle eyebrow={t("auth_layout.eyebrow_client")} title={t("client_details.title")}>
@@ -30,14 +38,16 @@ export default function ClientDetails() {
       </PageTitle>
       <div className="flex flex-col gap-6">
         {/* Enquanto faltarem os nomes, o formulário aparece primeiro. */}
-        {current && needsCompanyNames(current) && (
+        {current && namesFirst && (
           <CompanyNames key={current.id + current.company_name_options.join("|")} process={current} readOnly={closed} required />
         )}
+        {current && visaFirst && <VisaDetails process={current} readOnly={closed} required />}
         <MyDetails />
         {current && !needsCompanyNames(current) && (
           <CompanyNames key={current.id + current.company_name_options.join("|")} process={current} readOnly={closed} />
         )}
         {current && <People processId={current.id} readOnly={closed} />}
+        {current && showVisa && !visaFirst && <VisaDetails process={current} readOnly={closed} />}
       </div>
     </>
   );
@@ -393,5 +403,136 @@ function PersonForm({ processId, person, onDone }: { processId: string; person?:
         </Button>
       </div>
     </form>
+  );
+}
+
+interface VisaPerson {
+  id: string;
+  relationship: Relationship;
+  full_name: string;
+}
+
+/** Dados para o visto de cada pessoa do processo (nome dos pais, estado civil, religião; salário do titular). */
+function VisaDetails({ process, readOnly, required = false }: { process: ClientPortalProcess; readOnly: boolean; required?: boolean }) {
+  const { t } = useTranslation();
+  const org = useOrg();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [message, setMessage] = useState<Message>(null);
+  const people = useQuery({
+    queryKey: ["client", "people", process.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("people")
+        .select("id, relationship, full_name, nationality, date_of_birth")
+        .eq("process_id", process.id)
+        .order("position");
+      if (error) throw error;
+      return (data ?? []) as VisaPerson[];
+    },
+  });
+  const details = useQuery({
+    queryKey: ["client", "visa", process.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("person_visa_details").select(VISA_DETAILS_COLUMNS).eq("process_id", process.id);
+      if (error) throw error;
+      return new Map((data ?? []).map((r) => {
+        const row = normalizeVisaRow(r as Record<string, unknown>);
+        return [row.person_id, row] as const;
+      }));
+    },
+  });
+
+  const save = async (person: VisaPerson, v: VisaSave) => {
+    const { error } = await supabase.rpc("save_visa_details", {
+      p_person_id: person.id,
+      p_father_name: v.father_name,
+      p_mother_name: v.mother_name,
+      p_marital_status: v.marital_status,
+      p_religion: v.religion,
+      p_monthly_salary_aed: person.relationship === "holder" ? v.monthly_salary_aed : null,
+    });
+    if (error) throw new Error(t(errorKey(error)));
+    setEditing(null);
+    setMessage({ tone: "success", text: t("visa.saved", { name: person.full_name }) });
+    await queryClient.invalidateQueries({ queryKey: ["client", "visa", process.id] });
+    await queryClient.refetchQueries({ queryKey: ["client-processes", org.id] });
+    // Era o passo obrigatório e ficou completo: segue para o início do acompanhamento.
+    const fresh = queryClient.getQueryData<ClientPortalProcess[]>(["client-processes", org.id])?.find((p) => p.id === process.id);
+    if (required && fresh && !fresh.visa_details_missing) navigate(CLIENT_PATHS.home, { replace: true });
+  };
+
+  const list = people.data ?? [];
+  return (
+    <Card title={t("visa.title")}>
+      <div className="flex flex-col gap-4">
+        {required && !readOnly && <Alert tone="info">{t("visa.required")}</Alert>}
+        <p className="text-sm text-muted">{t("visa.intro")}</p>
+        {message && <Alert tone={message.tone}>{message.text}</Alert>}
+        {(people.isPending || details.isPending) && <Spinner />}
+        {(people.isError || details.isError) && <Alert>{t("visa.load_error")}</Alert>}
+        {details.data && (
+          <ul className="divide-y divide-line">
+            {list.map((person) => {
+              const row = details.data.get(person.id);
+              const complete = visaComplete(row, person.relationship);
+              // Enquanto falta, o formulário fica aberto; depois de completo, abre com «Editar».
+              const open = !readOnly && (editing === person.id || !complete);
+              return (
+                <li key={person.id} className="flex flex-col gap-3 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="flex flex-wrap items-center gap-2 font-semibold text-primary">
+                      {person.full_name}
+                      <Badge>{t(`relationship.${person.relationship}`)}</Badge>
+                      <Badge tone={complete ? "success" : "warning"}>{t(complete ? "visa.complete" : "visa.missing")}</Badge>
+                    </p>
+                    {complete && !open && !readOnly && editing === null && (
+                      <Button type="button" variant="secondary" onClick={() => setEditing(person.id)}>
+                        {t("actions.edit")}
+                      </Button>
+                    )}
+                  </div>
+                  {open ? (
+                    <VisaDetailsForm
+                      key={person.id + JSON.stringify(row ?? null)}
+                      relationship={person.relationship}
+                      row={row}
+                      submitLabel={t("visa.submit")}
+                      onSave={(v) => save(person, v)}
+                      onCancel={complete ? () => setEditing(null) : undefined}
+                    />
+                  ) : complete && row ? (
+                    <VisaSummary row={row} />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function VisaSummary({ row }: { row: VisaDetailsRow }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const items: [string, string][] = [
+    [t("visa.father_name"), row.father_name ?? ""],
+    [t("visa.mother_name"), row.mother_name ?? ""],
+    [t("visa.marital_status"), row.marital_status ? t(`visa.marital.${row.marital_status}`) : ""],
+    [t("visa.religion"), row.religion ?? ""],
+  ];
+  if (row.monthly_salary_aed !== null) items.push([t("visa.salary"), format.aed(row.monthly_salary_aed)]);
+  return (
+    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-muted">{label}</dt>
+          <dd className="font-semibold text-primary">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

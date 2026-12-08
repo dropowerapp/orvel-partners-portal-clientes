@@ -29,6 +29,7 @@ const PENDING_LINKS = {
   fix_documents: CLIENT_PATHS.documents,
   send_documents: CLIENT_PATHS.documents,
   company_names: CLIENT_PATHS.details,
+  visa_details: CLIENT_PATHS.details,
 } as const;
 
 export default function ClientHome() {

@@ -60,7 +60,7 @@ select throws_ok($$ select public.update_my_details(tests.id('client_a'), '  ', 
 select lives_ok($$ select public.save_person(tests.id('proc_a'), null, 'child', 'Tomás Fictício', 'Portuguesa', date '2015-05-01') $$,
   'acrescenta um filho');
 select is((select count(*) from public.document_requests r join public.people p on p.id = r.person_id
-           where p.full_name = 'Tomás Fictício')::int, 3, 'filho recebe 3 pedidos: passaporte, fotografia, certidão de nascimento');
+           where p.full_name = 'Tomás Fictício')::int, 4, 'filho recebe 4 pedidos: passaporte, capa do passaporte, fotografia, certidão de nascimento');
 select throws_ok($$ select public.save_person(tests.id('proc_a'), null, 'holder', 'Segundo Titular', null, null) $$,
   'P0001', 'holder_already_exists', 'não cria segundo titular');
 select throws_ok($$ select public.save_person(tests.id('proc_a'), tests.id('person_a_spouse'), 'holder', 'Ana', null, null) $$,

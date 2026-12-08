@@ -8,8 +8,8 @@ select is((select count(*) from public.timeline_template_steps where organizatio
   'modelo de cronologia com 14 passos');
 select is((select count(*) from public.timeline_steps where process_id = tests.id('proc_a'))::int, 13,
   'processo sem conta bancária recebe 13 passos');
-select is((select count(*) from public.document_requests where person_id = tests.id('person_a_spouse'))::int, 3,
-  'cônjuge recebe passaporte, fotografia e certidão de casamento');
+select is((select count(*) from public.document_requests where person_id = tests.id('person_a_spouse'))::int, 4,
+  'cônjuge recebe passaporte, capa do passaporte, fotografia e certidão de casamento');
 
 -- Estado automático
 select is((select status::text from public.processes where id = tests.id('proc_a')), 'proposal_sent', 'proposta enviada');
@@ -44,7 +44,7 @@ update public.document_requests set status = 'approved' where process_id = tests
 select is((select status::text from public.processes where id = tests.id('proc_a')), 'in_progress', 'documentos aprovados: em curso');
 select is((select status::text from public.timeline_steps where process_id = tests.id('proc_a') and auto_event = 'documents_received'),
   'done', 'passo "Documentos recebidos" concluído');
-select ok((select count(*) from public.activity_log where process_id = tests.id('proc_a') and action = 'document_request.rejected') = 2,
+select ok((select count(*) from public.activity_log where process_id = tests.id('proc_a') and action = 'document_request.rejected') = 3,
   'rejeições registadas na atividade');
 
 -- Prazos automáticos a partir de documentos emitidos

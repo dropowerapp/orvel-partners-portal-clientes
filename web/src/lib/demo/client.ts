@@ -347,7 +347,11 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
       }
       // O cenário da Marta já tem proposta aceite; o novo cliente ainda não tem processo.
       return {
-        data: visibleRows("processes", state).map((p) => ({ ...p, proposal_accepted: true })),
+        data: visibleRows("processes", state).map((p) => {
+          const visa = visibleRows("person_visa_details", state);
+          const missing = visibleRows("people", state).some((pe) => !visa.some((v) => v.person_id === pe.id));
+          return { ...p, proposal_accepted: true, payment_received: true, visa_details_missing: missing };
+        }),
         error: null,
       };
     }
@@ -360,6 +364,7 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
     case "create_client_process":
     case "next_proposal_reference":
     case "request_invoice":
+    case "save_visa_details":
       return { data: null, error: { code: "P0001", message: "demo_read_only" } };
     default:
       return { data: null, error: { code: "PGRST202", message: "not_found" } };

@@ -5,7 +5,7 @@ import { AppShell } from "../../components/AppShell";
 import { Alert, Button, Spinner } from "../../components/ui";
 import { WhatsAppButton } from "../../components/WhatsAppButton";
 import { ROUTES } from "../../lib/access";
-import { needsCompanyNames } from "../../lib/client";
+import { needsCompanyNames, needsVisaDetails } from "../../lib/client";
 import { useClientProcesses } from "../../lib/clientData";
 import { useFormat } from "../../lib/teamData";
 
@@ -22,6 +22,8 @@ export const CLIENT_PATHS = {
 } as const;
 
 const NAMES_OPEN_PATHS = new Set<string>([CLIENT_PATHS.proposal, CLIENT_PATHS.payment, CLIENT_PATHS.contact, CLIENT_PATHS.details]);
+// Enquanto faltam os dados do visto, os documentos também ficam abertos (a capa do passaporte é um deles).
+const VISA_OPEN_PATHS = new Set<string>([...NAMES_OPEN_PATHS, CLIENT_PATHS.documents]);
 
 export default function ClientLayout() {
   const { t } = useTranslation();
@@ -42,6 +44,10 @@ export default function ClientLayout() {
   // proposta, o pagamento, o contacto e os dados ficam abertos.
   else if (needsCompanyNames(current) && !NAMES_OPEN_PATHS.has(pathname)) {
     content = <Navigate to={CLIENT_PATHS.details} replace state={{ namesRequired: true }} />;
+  }
+  // Depois do primeiro pagamento, os dados para o visto de cada pessoa também são obrigatórios.
+  else if (needsVisaDetails(current) && !VISA_OPEN_PATHS.has(pathname)) {
+    content = <Navigate to={CLIENT_PATHS.details} replace state={{ visaRequired: true }} />;
   }
 
   return (
