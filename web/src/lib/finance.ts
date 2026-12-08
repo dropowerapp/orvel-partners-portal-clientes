@@ -47,8 +47,19 @@ export interface RuleRow {
   currency: Currency;
   fx_rate: number;
   basis: RuleBasis;
+  /** Dias depois da aceitação da proposta em que se espera pagar o custo. */
+  due_days: number;
   is_active: boolean;
 }
+
+/** Sugestões de regras para as taxas habituais (o valor é sempre indicado pela equipa). */
+export const RULE_SUGGESTIONS: { key: string; category: string; basis: RuleBasis; due_days: number }[] = [
+  { key: "medical", category: "Exames médicos", basis: "visa", due_days: 30 },
+  { key: "emirates_id", category: "Vistos e Emirates ID", basis: "visa", due_days: 45 },
+  { key: "residence_visa", category: "Vistos e Emirates ID", basis: "visa", due_days: 30 },
+  { key: "license", category: "Licença e zona franca", basis: "process", due_days: 7 },
+  { key: "partner", category: "Parceiro", basis: "process", due_days: 7 },
+];
 
 export interface PaymentLite {
   process_id: string;
@@ -246,4 +257,38 @@ export function downloadCsv(fileName: string, csv: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const DAY = 86_400_000;
+/** Dias entre duas datas AAAA-MM-DD (b − a). */
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / DAY);
+
+export interface UpcomingExpense {
+  expense: ExpenseRow;
+  /** Dias até à data do custo (negativo = em atraso). */
+  days: number;
+}
+
+/** Custos por pagar com data até daqui a `horizon` dias (inclui os em atraso), do mais antigo ao mais recente. */
+export function upcomingExpenses(expenses: ExpenseRow[], today: string, horizon = 14): UpcomingExpense[] {
+  return expenses
+    .filter((e) => e.status !== "paid")
+    .map((expense) => ({ expense, days: daysBetween(today, expense.expense_on) }))
+    .filter((u) => u.days <= horizon)
+    .sort((a, b) => a.days - b.days || a.expense.description.localeCompare(b.expense.description));
+}
+
+/** Mesmo período, um ano antes. */
+export function samePeriodLastYear(period: Period): Period {
+  const [y, m] = period.from.split("-").map(Number);
+  return periodFor(period.kind, iso(y - 1, m, 1));
+}
+
+export const COMPARE_METRICS = ["sales", "received", "costsReal", "costsEstimated", "resultReal", "resultForecast"] as const;
+export type CompareMetric = (typeof COMPARE_METRICS)[number];
+
+/** Variação em percentagem (null quando o valor de referência é zero). */
+export function change(current: number, reference: number): number | null {
+  if (!reference) return null;
+  return Math.round(((current - reference) / Math.abs(reference)) * 1000) / 10;
 }

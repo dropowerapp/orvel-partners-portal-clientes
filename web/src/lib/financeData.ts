@@ -43,11 +43,11 @@ export function useRules() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("expense_rules")
-        .select("id, category_id, description, amount, currency, fx_rate, basis, is_active")
+        .select("id, category_id, description, amount, currency, fx_rate, basis, due_days, is_active")
         .eq("organization_id", org.id)
         .order("created_at");
       if (error) throw error;
-      return (data ?? []).map((r) => ({ ...r, amount: Number(r.amount), fx_rate: Number(r.fx_rate) })) as RuleRow[];
+      return (data ?? []).map((r) => ({ ...r, amount: Number(r.amount), fx_rate: Number(r.fx_rate), due_days: Number(r.due_days ?? 0) })) as RuleRow[];
     },
   });
 }

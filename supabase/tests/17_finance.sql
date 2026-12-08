@@ -57,6 +57,9 @@ select is((select (estimated_amount_aed, amount_aed) from public.expenses where 
 select lives_ok($$ insert into public.expense_rules (organization_id, category_id, description, amount, basis)
   select tests.id('org_x'), c.id, 'Exames médicos', 500, 'visa' from public.expense_categories c
   where c.organization_id = tests.id('org_x') and c.name = 'Exames médicos' $$, 'cria regra por visto');
+update public.expense_rules set due_days = 30 where description = 'Exames médicos';
+select throws_ok($$ update public.expense_rules set due_days = 400 where description = 'Exames médicos' $$,
+  '23514', null, 'prazo da regra no máximo 365 dias');
 select lives_ok($$ insert into public.expense_rules (organization_id, category_id, description, amount, basis)
   select tests.id('org_x'), c.id, 'Licença (estimativa)', 12000, 'process' from public.expense_categories c
   where c.organization_id = tests.id('org_x') and c.name = 'Licença e zona franca' $$, 'cria regra por processo');
@@ -70,6 +73,12 @@ select is((select amount from public.expenses where process_id = tests.id('proc_
   1500.00::numeric(12,2), 'regra por visto: 3 vistos × 500');
 select is((select status::text from public.expenses where process_id = tests.id('proc_a') and description = 'Licença (estimativa)'),
   'estimated', 'regra por processo cria custo previsto');
+select is((select expense_on - (select accepted_at::date from public.proposals where id = tests.id('proposal_a'))
+  from public.expenses where process_id = tests.id('proc_a') and description like 'Exames médicos (3 ×%'),
+  30, 'custo previsto fica com a data da aceitação + prazo da regra');
+select is((select expense_on - (select accepted_at::date from public.proposals where id = tests.id('proposal_a'))
+  from public.expenses where process_id = tests.id('proc_a') and description = 'Licença (estimativa)'),
+  0, 'sem prazo, fica na data da aceitação');
 
 -- Custos mensais ---------------------------------------------------------------------------------
 insert into public.expenses (id, organization_id, category_id, description, status, amount, expense_on, paid_on, recurring)

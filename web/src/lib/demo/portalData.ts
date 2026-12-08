@@ -66,7 +66,7 @@ export function portalRows(table: string, client: DemoClientRow): Row[] {
     proposals: [{ id: processId + "-proposal", organization_id: org, process_id: processId, reference: "ORV-2026-024", pdf_path: null, plans: [{ name: "Business Setup", price_aed: 24500, includes_bank_account: true }], chosen_plan: "Business Setup", status: "accepted", valid_until: day(15), sent_at: stamp(-12), accepted_at: stamp(-10), accepted_text: "Exemplo de aceitação de proposta." }],
     organizations: [{ id: org, timezone: "Asia/Dubai", proposal_ref_prefix: "ORV", default_locale: "pt-PT" }],
     expense_categories: DEMO_CATEGORIES.map((name, i) => ({ id: `demo-cat-${i}`, organization_id: org, name, position: i + 1, is_active: true })),
-    expense_rules: [{ id: "demo-rule-1", organization_id: org, category_id: "demo-cat-0", description: "Exames médicos", amount: 750, currency: "AED", fx_rate: 1, basis: "visa", is_active: true }],
+    expense_rules: [{ id: "demo-rule-1", organization_id: org, category_id: "demo-cat-0", description: "Exames médicos", amount: 750, currency: "AED", fx_rate: 1, basis: "visa", due_days: 30, is_active: true }],
     expenses: [
       expense("demo-exp-1", processId, "demo-cat-0", "Exames médicos (2 × 750 AED)", "estimated", 1500, day(6), null, 1500),
       expense("demo-exp-2", processId, "demo-cat-2", "Licença zona franca", "paid", 12450, day(-9), day(-8), 12000),

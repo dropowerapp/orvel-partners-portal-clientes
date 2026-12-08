@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   acceptedPrice,
+  change,
+  daysBetween,
+  samePeriodLastYear,
+  upcomingExpenses,
   type ExpenseRow,
   expenseReceiptPath,
   monthsOf,
@@ -129,5 +133,34 @@ describe("utilitários", () => {
   });
   it("CSV com ; e aspas quando é preciso", () => {
     expect(toCsv([["Nome", "Valor"], ['Exames; "A"', 1500.5]])).toBe('﻿Nome;Valor\r\n"Exames; ""A""";1500,5');
+  });
+});
+
+describe("custos a pagar em breve", () => {
+  const list = [
+    expense({ id: "atraso", status: "confirmed", expense_on: "2026-12-01" }),
+    expense({ id: "breve", status: "estimated", expense_on: "2026-12-15" }),
+    expense({ id: "longe", status: "estimated", expense_on: "2027-01-30" }),
+    expense({ id: "pago", status: "paid", expense_on: "2026-12-09", paid_on: "2026-12-09" }),
+  ];
+  it("inclui os em atraso e os próximos 14 dias, sem os pagos", () => {
+    const out = upcomingExpenses(list, "2026-12-08");
+    expect(out.map((u) => [u.expense.id, u.days])).toEqual([["atraso", -7], ["breve", 7]]);
+  });
+  it("conta os dias entre datas", () => {
+    expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
+    expect(daysBetween("2026-03-01", "2026-02-28")).toBe(-1);
+  });
+});
+
+describe("comparação de períodos", () => {
+  it("mesmo período do ano anterior", () => {
+    expect(samePeriodLastYear(periodFor("month", "2026-02-10"))).toEqual({ kind: "month", from: "2025-02-01", to: "2025-02-28" });
+    expect(samePeriodLastYear(periodFor("quarter", "2026-11-01")).from).toBe("2025-10-01");
+  });
+  it("variação em percentagem, sem dividir por zero", () => {
+    expect(change(150, 100)).toBe(50);
+    expect(change(50, -100)).toBe(150);
+    expect(change(10, 0)).toBeNull();
   });
 });

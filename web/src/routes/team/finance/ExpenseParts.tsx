@@ -303,6 +303,7 @@ export function ExpenseList({
   processes,
   showProcess,
   readOnly = false,
+  dueLabel,
   onEdit,
   onMessage,
 }: {
@@ -311,6 +312,8 @@ export function ExpenseList({
   processes: ProcessLabel[];
   showProcess: boolean;
   readOnly?: boolean;
+  /** Texto do prazo (ex.: «em atraso há 3 dias»), mostrado junto à descrição. */
+  dueLabel?: (expense: ExpenseRow) => string;
   onEdit: (expense: ExpenseRow) => void;
   onMessage: (message: { tone: "success" | "error"; text: string }) => void;
 }) {
@@ -343,6 +346,7 @@ export function ExpenseList({
               <p className="font-semibold text-primary">
                 {e.description || categoryName(e.category_id)}
                 {e.recurring && <span className="ml-2 text-xs font-normal text-muted">{t("finance.monthly")}</span>}
+                {dueLabel && <span className="ml-2 text-xs font-semibold text-amber-800">{dueLabel(e)}</span>}
               </p>
               <p className="text-sm text-muted">
                 {[

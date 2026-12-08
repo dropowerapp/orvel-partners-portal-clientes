@@ -9,6 +9,12 @@ import { Alert, Badge, Button, Card, PageTitle, SelectField, Spinner, TextField 
 import { errorKey } from "../../../lib/errors";
 import {
   type CategoryRow,
+  change,
+  COMPARE_METRICS,
+  type CompareMetric,
+  type FinanceSummary,
+  samePeriodLastYear,
+  upcomingExpenses,
   type Currency,
   downloadCsv,
   type ExpenseRow,
@@ -17,6 +23,7 @@ import {
   type PeriodKind,
   periodFor,
   processMargin,
+  RULE_SUGGESTIONS,
   type RuleBasis,
   type RuleRow,
   shiftPeriod,
@@ -106,13 +113,19 @@ export function FinanceDashboard() {
   const expenses = useExpenses();
   const categories = useCategories();
   const sources = useFinanceSources();
+  const [editing, setEditing] = useState<ExpenseRow | null>(null);
+  const [message, setMessage] = useState<Message>(null);
 
   if (expenses.isPending || categories.isPending || sources.isPending) return <Spinner />;
   if (expenses.isError || categories.isError || sources.isError) return <Alert>{t("finance.load_error")}</Alert>;
 
   // Processos de teste ficam de fora (vendas e pagamentos já vêm filtrados).
   const counted = expenses.data.filter((e) => !e.process_id || !sources.data.excluded.has(e.process_id));
-  const s = summarize({ expenses: counted, payments: sources.data.payments, sales: sources.data.sales, period });
+  const summaryOf = (p: Period) => summarize({ expenses: counted, payments: sources.data.payments, sales: sources.data.sales, period: p });
+  const s = summaryOf(period);
+  const previous = summaryOf(shiftPeriod(period, -1));
+  const lastYear = period.kind === "year" ? null : summaryOf(samePeriodLastYear(period));
+  const upcoming = upcomingExpenses(counted, today);
   const categoryName = (id: string) => categories.data.find((c) => c.id === id)?.name ?? "—";
   const maxMonth = Math.max(1, ...s.months.map((m) => Math.max(m.received, m.costsReal + m.costsEstimated)));
   const maxCategory = Math.max(1, ...s.byCategory.map((c) => c.real + c.estimated));
@@ -172,6 +185,50 @@ export function FinanceDashboard() {
         <Kpi label={t("finance.kpi.result_real")} value={format.aed(s.resultReal)} hint={t("finance.kpi.result_real_hint")} tone={s.resultReal >= 0 ? "good" : "bad"} />
         <Kpi label={t("finance.kpi.result_forecast")} value={format.aed(s.resultForecast)} hint={t("finance.kpi.result_forecast_hint")} tone={s.resultForecast >= 0 ? "good" : "bad"} />
       </div>
+
+      {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {editing ? (
+        <ExpenseForm
+          key={editing.id}
+          expense={editing}
+          categories={categories.data}
+          processes={sources.data.processes}
+          onDone={(text) => {
+            setEditing(null);
+            if (text) setMessage({ tone: "success", text });
+          }}
+        />
+      ) : (
+        <Card title={t("finance.upcoming_title")}>
+          <p className="mb-3 text-sm text-muted">{t("finance.upcoming_intro")}</p>
+          {upcoming.length === 0 ? (
+            <p className="text-sm text-muted">{t("finance.upcoming_empty")}</p>
+          ) : (
+            <>
+              <p className="mb-2 flex flex-wrap gap-2">
+                {upcoming.some((u) => u.days < 0) && (
+                  <Badge tone="warning">{t("finance.upcoming_overdue", { count: upcoming.filter((u) => u.days < 0).length })}</Badge>
+                )}
+                <Badge tone="neutral">{t("finance.upcoming_total", { value: format.aed(upcoming.reduce((a, u) => a + u.expense.amount_aed, 0)) })}</Badge>
+              </p>
+              <ExpenseList
+                expenses={upcoming.map((u) => u.expense)}
+                categories={categories.data}
+                processes={sources.data.processes}
+                showProcess
+                dueLabel={(e) => {
+                  const days = upcoming.find((u) => u.expense.id === e.id)?.days ?? 0;
+                  return days < 0 ? t("finance.overdue_days", { count: -days }) : days === 0 ? t("finance.due_today") : t("finance.due_in_days", { count: days });
+                }}
+                onEdit={(e) => { setMessage(null); setEditing(e); }}
+                onMessage={setMessage}
+              />
+            </>
+          )}
+        </Card>
+      )}
+
+      <CompareCard current={s} previous={previous} lastYear={lastYear} kind={period.kind} />
 
       {s.months.length > 1 && (
         <Card title={t("finance.by_month")}>
@@ -252,6 +309,48 @@ export function FinanceDashboard() {
         )}
       </Card>
     </div>
+  );
+}
+
+function CompareCard({ current, previous, lastYear, kind }: { current: FinanceSummary; previous: FinanceSummary; lastYear: FinanceSummary | null; kind: PeriodKind }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const delta = (metric: CompareMetric, ref: FinanceSummary) => {
+    const pct = change(current[metric], ref[metric]);
+    if (pct === null) return <span className="text-muted">—</span>;
+    // Nos custos, subir é mau; nas vendas, recebido e resultado, subir é bom.
+    const good = metric.startsWith("costs") ? pct <= 0 : pct >= 0;
+    return <span className={good ? "text-green-800" : "text-red-700"}>{pct > 0 ? "+" : ""}{pct.toLocaleString("pt-PT")}%</span>;
+  };
+  return (
+    <Card title={t("finance.compare_title")}>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs tracking-wide text-muted uppercase">
+              <th className="py-2 pr-3" />
+              <th className="py-2 pr-3 text-right">{t(`finance.compare.this_${kind}`)}</th>
+              <th className="py-2 pr-3 text-right">{t(`finance.compare.previous_${kind}`)}</th>
+              <th className="py-2 pr-3 text-right">{t("finance.compare.change")}</th>
+              {lastYear && <th className="py-2 pr-3 text-right">{t("finance.compare.last_year")}</th>}
+              {lastYear && <th className="py-2 text-right">{t("finance.compare.change")}</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {COMPARE_METRICS.map((m) => (
+              <tr key={m}>
+                <td className="py-2 pr-3 font-semibold text-primary">{t(`finance.kpi.${m === "costsReal" ? "costs_real" : m === "costsEstimated" ? "costs_estimated" : m === "resultReal" ? "result_real" : m === "resultForecast" ? "result_forecast" : m}`)}</td>
+                <td className="py-2 pr-3 text-right">{format.aed(current[m])}</td>
+                <td className="py-2 pr-3 text-right">{format.aed(previous[m])}</td>
+                <td className="py-2 pr-3 text-right">{delta(m, previous)}</td>
+                {lastYear && <td className="py-2 pr-3 text-right">{format.aed(lastYear[m])}</td>}
+                {lastYear && <td className="py-2 text-right">{delta(m, lastYear)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 
@@ -385,6 +484,8 @@ export function FinanceRules() {
   );
 }
 
+type RuleForm = { description: string; category_id: string; amount: string; currency: Currency; fx_rate: string; basis: RuleBasis; due_days: string };
+
 function RulesCard({ rules, categories, onMessage, refetch }: {
   rules: RuleRow[];
   categories: CategoryRow[];
@@ -394,25 +495,39 @@ function RulesCard({ rules, categories, onMessage, refetch }: {
   const { t } = useTranslation();
   const org = useOrg();
   const format = useFormat();
-  const { register, handleSubmit, reset, watch } = useForm({
-    defaultValues: { description: "", category_id: categories[0]?.id ?? "", amount: "", currency: "AED" as Currency, fx_rate: "", basis: "visa" as RuleBasis },
-  });
+  const [editing, setEditing] = useState<string | null>(null);
+  const empty: RuleForm = { description: "", category_id: categories.find((c) => c.is_active)?.id ?? "", amount: "", currency: "AED", fx_rate: "", basis: "visa", due_days: "0" };
+  const { register, handleSubmit, reset, watch, setFocus } = useForm<RuleForm>({ defaultValues: empty });
   const currency = watch("currency");
-  const add = useMutation({
-    mutationFn: async (v: { description: string; category_id: string; amount: string; currency: Currency; fx_rate: string; basis: RuleBasis }) => {
+  const startEdit = (r: RuleRow) => {
+    setEditing(r.id);
+    reset({ description: r.description, category_id: r.category_id, amount: String(r.amount), currency: r.currency, fx_rate: r.currency === "EUR" ? String(r.fx_rate) : "", basis: r.basis, due_days: String(r.due_days) });
+    setFocus("amount");
+  };
+  const applySuggestion = (sug: (typeof RULE_SUGGESTIONS)[number]) => {
+    setEditing(null);
+    reset({ ...empty, description: t(`finance.suggestions.${sug.key}`), category_id: categories.find((c) => c.name === sug.category && c.is_active)?.id ?? empty.category_id, basis: sug.basis, due_days: String(sug.due_days) });
+    setFocus("amount");
+  };
+  const save = useMutation({
+    mutationFn: async (v: RuleForm) => {
       const amount = Number(v.amount);
+      const days = Number(v.due_days || 0);
       if (!v.description.trim()) throw new Error("finance.errors.description");
       if (v.amount.trim() === "" || Number.isNaN(amount) || amount < 0) throw new Error("finance.errors.amount");
+      if (!Number.isInteger(days) || days < 0 || days > 365) throw new Error("finance.errors.due_days");
       const fx = v.currency === "AED" ? 1 : Number(v.fx_rate);
       if (!(fx > 0)) throw new Error("finance.errors.fx_rate");
-      const { error } = await supabase.from("expense_rules").insert({
-        organization_id: org.id, category_id: v.category_id, description: v.description.trim(), amount, currency: v.currency, fx_rate: fx, basis: v.basis,
-      });
+      const row = { category_id: v.category_id, description: v.description.trim(), amount, currency: v.currency, fx_rate: fx, basis: v.basis, due_days: days };
+      const { error } = editing
+        ? await supabase.from("expense_rules").update(row).eq("id", editing)
+        : await supabase.from("expense_rules").insert({ organization_id: org.id, ...row });
       if (error) throw error;
     },
     onSuccess: () => {
-      reset();
-      onMessage({ tone: "success", text: t("finance.rule_created") });
+      onMessage({ tone: "success", text: t(editing ? "finance.rule_saved" : "finance.rule_created") });
+      setEditing(null);
+      reset(empty);
       refetch();
     },
     onError: (e) => onMessage({ tone: "error", text: (e as Error).message.startsWith("finance.errors.") ? t((e as Error).message) : t(errorKey(e)) }),
@@ -428,6 +543,8 @@ function RulesCard({ rules, categories, onMessage, refetch }: {
     onError: (e) => onMessage({ tone: "error", text: t(errorKey(e)) }),
   });
   const name = (id: string) => categories.find((c) => c.id === id)?.name ?? "—";
+  const existing = new Set(rules.map((r) => r.description.trim().toLowerCase()));
+  const suggestions = RULE_SUGGESTIONS.filter((sug) => !existing.has(t(`finance.suggestions.${sug.key}`).toLowerCase()));
   return (
     <Card title={t("finance.rules_title")}>
       <p className="mb-4 text-sm text-muted">{t("finance.rules_intro")}</p>
@@ -442,10 +559,12 @@ function RulesCard({ rules, categories, onMessage, refetch }: {
                 <p className="text-sm text-muted">
                   {[name(r.category_id),
                     r.currency === "AED" ? format.aed(r.amount) : `${r.amount.toLocaleString("pt-PT")} EUR × ${r.fx_rate.toLocaleString("pt-PT", { maximumFractionDigits: 6 })}`,
-                    t(`finance.basis.${r.basis}`)].join(" · ")}
+                    t(`finance.basis.${r.basis}`),
+                    r.due_days > 0 ? t("finance.rule_due", { count: r.due_days }) : t("finance.rule_due_now")].join(" · ")}
                 </p>
               </div>
               <div className="flex gap-2">
+                <Button type="button" variant="link" onClick={() => startEdit(r)}>{t("actions.edit")}</Button>
                 <Button type="button" variant="link" onClick={() => update.mutate({ id: r.id, patch: { is_active: !r.is_active } })}>
                   {r.is_active ? t("finance.deactivate") : t("finance.activate")}
                 </Button>
@@ -461,11 +580,21 @@ function RulesCard({ rules, categories, onMessage, refetch }: {
           ))}
         </ul>
       )}
-      <form noValidate className="flex flex-col gap-3 rounded-md border border-line p-3" onSubmit={handleSubmit((v) => add.mutate(v))}>
-        <p className="text-sm font-semibold text-primary">{t("finance.rule_new")}</p>
+      {!editing && suggestions.length > 0 && (
+        <div className="mb-4">
+          <p className="mb-2 text-sm text-muted">{t("finance.suggestions_intro")}</p>
+          <div className="flex flex-wrap gap-2">
+            {suggestions.map((sug) => (
+              <Button key={sug.key} type="button" variant="secondary" onClick={() => applySuggestion(sug)}>+ {t(`finance.suggestions.${sug.key}`)}</Button>
+            ))}
+          </div>
+        </div>
+      )}
+      <form noValidate className="flex flex-col gap-3 rounded-md border border-line p-3" onSubmit={handleSubmit((v) => save.mutate(v))}>
+        <p className="text-sm font-semibold text-primary">{t(editing ? "finance.rule_edit" : "finance.rule_new")}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <TextField label={t("finance.description")} placeholder={t("finance.rule_placeholder")} {...register("description")} />
-          <SelectField label={t("finance.category")} options={categories.filter((c) => c.is_active).map((c) => ({ value: c.id, label: c.name }))} {...register("category_id")} />
+          <SelectField label={t("finance.category")} options={categories.filter((c) => c.is_active || c.id === watch("category_id")).map((c) => ({ value: c.id, label: c.name }))} {...register("category_id")} />
           <SelectField
             label={t("finance.rule_basis")}
             options={(["visa", "process"] as const).map((b) => ({ value: b, label: t(`finance.basis.${b}`) }))}
@@ -474,8 +603,12 @@ function RulesCard({ rules, categories, onMessage, refetch }: {
           <SelectField label={t("finance.currency")} options={[{ value: "AED", label: "AED" }, { value: "EUR", label: "EUR" }]} {...register("currency")} />
           <TextField label={t("finance.amount_estimated")} type="number" min={0} step="0.01" inputMode="decimal" {...register("amount")} />
           {currency === "EUR" && <TextField label={t("finance.fx_rate")} type="number" min={0} step="0.0001" inputMode="decimal" {...register("fx_rate")} />}
+          <TextField label={t("finance.rule_due_days")} hint={t("finance.rule_due_days_hint")} type="number" min={0} max={365} step="1" inputMode="numeric" {...register("due_days")} />
         </div>
-        <div><Button type="submit" variant="secondary" busy={add.isPending}>{t("finance.rule_add")}</Button></div>
+        <div className="flex gap-2">
+          <Button type="submit" variant="secondary" busy={save.isPending}>{t(editing ? "actions.save" : "finance.rule_add")}</Button>
+          {editing && <Button type="button" variant="link" onClick={() => { setEditing(null); reset(empty); }}>{t("actions.cancel")}</Button>}
+        </div>
       </form>
     </Card>
   );
