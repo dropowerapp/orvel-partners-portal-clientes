@@ -16,6 +16,7 @@ export default function TeamLayout() {
         { to: TEAM_PATHS.processes, icon: "briefcase", label: t("team_nav.processes") },
         { to: TEAM_PATHS.clients, icon: "users", label: t("team_nav.clients") },
         { to: TEAM_PATHS.calendar, icon: "calendar", label: t("team_nav.calendar") },
+        { to: TEAM_PATHS.finance, icon: "chart", label: t("team_nav.finance") },
         { to: TEAM_PATHS.settings, icon: "settings", label: t("team_nav.settings") },
       ]}
     >

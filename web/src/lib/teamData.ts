@@ -13,6 +13,7 @@ export const TEAM_PATHS = {
   process: (id: string) => `/equipa/processos/${id}`,
   clients: "/equipa/clientes",
   calendar: "/equipa/calendario",
+  finance: "/equipa/financeiro",
   settings: "/equipa/definicoes",
 } as const;
 

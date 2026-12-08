@@ -1,20 +1,22 @@
 // Download de ficheiros do bucket privado "documents": devolve um URL assinado válido 60 s.
-// Chamada pelo portal: POST { kind: "proposal" | "document", id } com o token da sessão.
+// Chamada pelo portal: POST { kind: "proposal" | "document" | "expense", id } com o token da sessão.
+// "expense" é o comprovativo de um custo do Financeiro (a RLS só o mostra à equipa com MFA).
 //
 // 1. Lê o registo COM O TOKEN DO UTILIZADOR: a RLS decide se ele o pode ver (cliente: as suas
 //    propostas enviadas e os seus documentos; equipa com MFA: tudo da organização).
 // 2. Só depois cria o URL assinado com a chave de serviço (que nunca sai do servidor).
 // 3. Downloads de documentos sensíveis ficam registados na atividade do processo.
 import { corsHeaders, errorResponse, isUuid, json } from "../_shared/http.ts";
-import { isProcessStoragePath } from "../_shared/storage-path.ts";
+import { isExpenseStoragePath, isProcessStoragePath } from "../_shared/storage-path.ts";
 
 export const SIGNED_URL_SECONDS = 60;
 
-export type DownloadKind = "proposal" | "document";
+export type DownloadKind = "proposal" | "document" | "expense";
 
 export interface DownloadTarget {
   organization_id: string;
-  process_id: string;
+  /** Processo do ficheiro (null nos comprovativos de custos da empresa). */
+  process_id: string | null;
   path: string | null;
   file_name: string;
   sensitive: boolean;
@@ -49,10 +51,16 @@ export async function handleSignDownload(req: Request, deps: SignDeps): Promise<
     return errorResponse("invalid_request", 400, cors);
   }
   const kind = body.kind;
-  if ((kind !== "proposal" && kind !== "document") || !isUuid(body.id)) return errorResponse("invalid_request", 400, cors);
+  if ((kind !== "proposal" && kind !== "document" && kind !== "expense") || !isUuid(body.id)) {
+    return errorResponse("invalid_request", 400, cors);
+  }
 
   const target = await deps.findTarget(authorization, kind, body.id);
-  if (!target || !target.path || !isProcessStoragePath(target.path, target.organization_id, target.process_id)) {
+  const pathOk = !!target?.path &&
+    (kind === "expense"
+      ? isExpenseStoragePath(target.path, target.organization_id, body.id)
+      : !!target.process_id && isProcessStoragePath(target.path, target.organization_id, target.process_id));
+  if (!target || !target.path || !pathOk) {
     return errorResponse("not_found", 404, cors);
   }
 

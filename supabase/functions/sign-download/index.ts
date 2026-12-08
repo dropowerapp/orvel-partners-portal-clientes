@@ -35,6 +35,18 @@ Deno.serve((req) =>
           sensitive: false,
         };
       }
+      if (kind === "expense") {
+        const { data } = await db.from("expenses").select("organization_id, process_id, receipt_path, receipt_name").eq("id", id)
+          .maybeSingle();
+        if (!data) return null;
+        return {
+          organization_id: data.organization_id,
+          process_id: data.process_id,
+          path: data.receipt_path,
+          file_name: data.receipt_name ?? "comprovativo",
+          sensitive: false,
+        };
+      }
       const { data } = await db
         .from("documents")
         .select("organization_id, process_id, storage_path, file_name, is_sensitive, purged_at")

@@ -94,7 +94,9 @@ Deno.test("download: documento sensível fica registado; se o registo falhar, n�
 });
 
 Deno.test("download: registo visível não permite assinar um caminho de outro processo", async () => {
-  for (const path of ["outra/proc/documento.pdf", "org/outro/documento.pdf", "org/proc/../documento.pdf", "org/proc//documento.pdf"]) {
+  for (
+    const path of ["outra/proc/documento.pdf", "org/outro/documento.pdf", "org/proc/../documento.pdf", "org/proc//documento.pdf"]
+  ) {
     const { d, calls } = deps({ findTarget: () => Promise.resolve({ ...TARGET, path }) });
     assertEquals((await handleSignDownload(request({ kind: "document", id: ID }), d)).status, 404);
     assertEquals(calls.sign, []);
@@ -108,4 +110,22 @@ Deno.test("download: OPTIONS responde ao preflight", async () => {
     d,
   );
   assertEquals(res.status, 200);
+});
+
+Deno.test("download: comprovativo de custo só na pasta do próprio custo", async () => {
+  const expense: DownloadTarget = {
+    organization_id: "org",
+    process_id: null,
+    path: `org/financeiro/custos/${ID}/fatura.pdf`,
+    file_name: "fatura.pdf",
+    sensitive: false,
+  };
+  const ok = deps({ findTarget: () => Promise.resolve(expense) });
+  const res = await handleSignDownload(request({ kind: "expense", id: ID }), ok.d);
+  assertEquals(res.status, 200);
+  assertEquals(ok.calls.sign, [[expense.path!, SIGNED_URL_SECONDS]]);
+
+  const other = deps({ findTarget: () => Promise.resolve({ ...expense, path: "org/financeiro/custos/outro/fatura.pdf" }) });
+  assertEquals((await handleSignDownload(request({ kind: "expense", id: ID }), other.d)).status, 404);
+  assertEquals(other.calls.sign.length, 0);
 });

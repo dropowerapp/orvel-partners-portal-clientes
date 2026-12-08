@@ -32,6 +32,7 @@ import ProcessSummary from "./team/process/ProcessSummary";
 import ProcessTimeline from "./team/process/ProcessTimeline";
 import ProcessDeadlines from "./team/process/ProcessDeadlines";
 import Calendar from "./team/Calendar";
+import { FinanceDashboard, FinanceExpenses, FinanceLayout, FinanceRules } from "./team/finance/FinancePages";
 import ProcessList from "./team/ProcessList";
 import TeamLayout, { TeamComingSoon } from "./team/TeamLayout";
 import TeamLogin from "./team/TeamLogin";
@@ -97,6 +98,15 @@ export const routes: RouteObject[] = [
           },
           { path: "clientes", element: <Clients /> },
           { path: "calendario", element: <Calendar /> },
+          {
+            path: "financeiro",
+            element: <FinanceLayout />,
+            children: [
+              { index: true, element: <FinanceDashboard /> },
+              { path: "custos", element: <FinanceExpenses /> },
+              { path: "regras", element: <FinanceRules /> },
+            ],
+          },
           { path: "definicoes", element: <TeamComingSoon section="settings" /> },
         ],
       },

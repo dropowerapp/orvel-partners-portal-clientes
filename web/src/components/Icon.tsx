@@ -1,6 +1,6 @@
 import type { SVGProps } from "react";
 
-export type IconName = "home" | "files" | "route" | "calendar" | "more" | "users" | "briefcase" | "settings" | "logout" | "arrow" | "upload" | "download" | "check" | "clock" | "shield" | "plus" | "close" | "mail";
+export type IconName = "home" | "files" | "route" | "calendar" | "more" | "users" | "briefcase" | "settings" | "logout" | "arrow" | "upload" | "download" | "check" | "clock" | "shield" | "plus" | "close" | "mail" | "chart";
 const paths: Record<IconName, string> = {
   mail: "M3 5h18v14H3zM3 5l9 7 9-7",
   home: "m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9",
@@ -20,6 +20,7 @@ const paths: Record<IconName, string> = {
   shield: "M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6l-9-4M8 12l3 3 5-6",
   plus: "M12 4v16M4 12h16",
   close: "m6 6 12 12M6 18 18 6",
+  chart: "M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16V6",
 };
 export function Icon({ name, className = "size-5", ...props }: SVGProps<SVGSVGElement> & { name: IconName }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true" {...props}><path d={paths[name]} /></svg>;

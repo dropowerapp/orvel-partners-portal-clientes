@@ -62,8 +62,34 @@ export function portalRows(table: string, client: DemoClientRow): Row[] {
   const tables: Record<string, Row[]> = {
     processes: [process], people: [person, companion], document_requests: requests, documents: [...documents, issued],
     document_types: types, payments, timeline_steps: steps, deadlines,
-    proposals: [{ id: processId + "-proposal", process_id: processId, reference: "ORV-2026-024", pdf_path: null, plans: [{ name: "Business Setup", price_aed: 24500, includes_bank_account: true }], chosen_plan: "Business Setup", status: "accepted", valid_until: day(15), sent_at: stamp(-12), accepted_at: stamp(-10), accepted_text: "Exemplo de aceitação de proposta." }],
+    proposals: [{ id: processId + "-proposal", organization_id: org, process_id: processId, reference: "ORV-2026-024", pdf_path: null, plans: [{ name: "Business Setup", price_aed: 24500, includes_bank_account: true }], chosen_plan: "Business Setup", status: "accepted", valid_until: day(15), sent_at: stamp(-12), accepted_at: stamp(-10), accepted_text: "Exemplo de aceitação de proposta." }],
     organizations: [{ id: org, timezone: "Asia/Dubai", proposal_ref_prefix: "ORV", default_locale: "pt-PT" }],
+    expense_categories: DEMO_CATEGORIES.map((name, i) => ({ id: `demo-cat-${i}`, organization_id: org, name, position: i + 1, is_active: true })),
+    expense_rules: [{ id: "demo-rule-1", organization_id: org, category_id: "demo-cat-0", description: "Exames médicos", amount: 750, currency: "AED", fx_rate: 1, basis: "visa", is_active: true }],
+    expenses: [
+      expense("demo-exp-1", processId, "demo-cat-0", "Exames médicos (2 × 750 AED)", "estimated", 1500, day(6), null, 1500),
+      expense("demo-exp-2", processId, "demo-cat-2", "Licença zona franca", "paid", 12450, day(-9), day(-8), 12000),
+      expense("demo-exp-3", null, "demo-cat-7", "Software do portal", "paid", 120, day(-3), day(-3), null, "EUR", 4.05),
+      expense("demo-exp-4", null, "demo-cat-6", "Campanha Visa Free for Life", "confirmed", 2500, day(-5), null, null),
+    ].map((e) => ({ ...e, organization_id: org })),
   };
   return tables[table] ?? [];
+}
+
+const DEMO_CATEGORIES = [
+  "Exames médicos", "Vistos e Emirates ID", "Licença e zona franca", "Parceiro", "Banco", "Comissões",
+  "Marketing", "Software", "Contabilidade e jurídico", "Escritório", "Viagens", "Salários", "Impostos e taxas", "Outros",
+];
+
+function expense(
+  id: string, process_id: string | null, category_id: string, description: string, status: string, amount: number,
+  expense_on: string, paid_on: string | null, estimated: number | null, currency = "AED", fx_rate = 1,
+) {
+  return {
+    id, process_id, category_id, description, supplier: null, status, currency, amount, fx_rate,
+    estimated_amount: estimated, amount_aed: Math.round(amount * fx_rate * 100) / 100,
+    estimated_amount_aed: estimated === null ? null : Math.round(estimated * fx_rate * 100) / 100,
+    expense_on, paid_on, receipt_path: null, receipt_name: null, recurring: false, recurring_parent_id: null, rule_id: null, notes: null,
+    created_at: expense_on,
+  };
 }

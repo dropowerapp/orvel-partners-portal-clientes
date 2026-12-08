@@ -3,7 +3,7 @@ import { functionErrorCode } from "./errors";
 import { supabase } from "./supabase";
 
 /** Abre a janela no clique para evitar o bloqueio de pop-ups e fecha-a se falhar. */
-export async function openDownload(kind: "proposal" | "document", id: string): Promise<string | null> {
+export async function openDownload(kind: "proposal" | "document" | "expense", id: string): Promise<string | null> {
   const win = window.open("", "_blank");
   if (win) win.opener = null;
   try {

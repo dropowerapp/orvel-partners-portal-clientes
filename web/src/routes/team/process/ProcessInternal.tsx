@@ -1,35 +1,34 @@
-// Ficha · Interno (só equipa; o cliente e o parceiro nunca veem): responsável, parceiro, custos,
-// preço de venda, margem, entidade que emite a fatura e notas internas.
+// Ficha · Interno (só equipa; o cliente e o parceiro nunca veem): responsável, parceiro, preço de
+// venda, entidade que emite a fatura, custos do processo (do Financeiro, previstos e reais), margem
+// e notas internas.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "../../../components/ConfirmButton";
 import { Alert, Button, Card, DataList, SelectField, Spinner, TextAreaField, TextField } from "../../../components/ui";
 import { errorKey } from "../../../lib/errors";
 import { useOrg } from "../../../lib/OrgProvider";
 import { supabase } from "../../../lib/supabase";
-import { marginOf, type OtherCost } from "../../../lib/team";
+import { processMargin } from "../../../lib/finance";
+import { useCategories, useExpenses, useFinanceSources } from "../../../lib/financeData";
+import type { ExpenseRow } from "../../../lib/finance";
+import { ExpenseForm, ExpenseList } from "../finance/ExpenseParts";
 import { useFormat, useStaffNames } from "../../../lib/teamData";
 import { useProcess } from "./ProcessLayout";
 
 interface InternalRow {
   manager_user_id: string | null;
   partner_id: string | null;
-  partner_cost_aed: number | null;
-  other_costs: OtherCost[];
   sale_price_aed: number | null;
-  margin_aed: number | null;
   invoice_issuer: string | null;
 }
 
 interface InternalValues {
   manager_user_id: string;
   partner_id: string;
-  partner_cost_aed: string;
   sale_price_aed: string;
   invoice_issuer: string;
-  other_costs: { label: string; amount_aed: string }[];
 }
 
 type Message = { tone: "success" | "error"; text: string } | null;
@@ -44,7 +43,7 @@ export default function ProcessInternal() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("process_internal")
-        .select("manager_user_id, partner_id, partner_cost_aed, other_costs, sale_price_aed, margin_aed, invoice_issuer")
+        .select("manager_user_id, partner_id, sale_price_aed, invoice_issuer")
         .eq("process_id", process.id)
         .maybeSingle();
       if (error) throw error;
@@ -60,6 +59,7 @@ export default function ProcessInternal() {
       {internal.isSuccess && (
         <InternalForm key={JSON.stringify(internal.data)} data={internal.data} onSaved={() => void internal.refetch()} />
       )}
+      {internal.isSuccess && <ProcessExpensesCard salePrice={internal.data?.sale_price_aed ?? null} />}
       <NotesCard />
     </div>
   );
@@ -68,7 +68,6 @@ export default function ProcessInternal() {
 function InternalForm({ data, onSaved }: { data: InternalRow | null; onSaved: () => void }) {
   const { t } = useTranslation();
   const org = useOrg();
-  const format = useFormat();
   const staff = useStaffNames();
   const { process, closed } = useProcess();
   const [message, setMessage] = useState<Message>(null);
@@ -82,39 +81,27 @@ function InternalForm({ data, onSaved }: { data: InternalRow | null; onSaved: ()
     },
   });
 
-  const { register, control, handleSubmit, watch, formState, reset } = useForm<InternalValues>({
+  const { register, handleSubmit, formState, reset } = useForm<InternalValues>({
     defaultValues: {
       manager_user_id: data?.manager_user_id ?? "",
       partner_id: data?.partner_id ?? "",
-      partner_cost_aed: data?.partner_cost_aed === null || data?.partner_cost_aed === undefined ? "" : String(data.partner_cost_aed),
       sale_price_aed: data?.sale_price_aed === null || data?.sale_price_aed === undefined ? "" : String(data.sale_price_aed),
       invoice_issuer: data?.invoice_issuer ?? "",
-      other_costs: (data?.other_costs ?? []).map((c) => ({ label: c.label, amount_aed: String(c.amount_aed) })),
     },
   });
-  const costs = useFieldArray({ control, name: "other_costs" });
-  const values = watch();
-  const preview = marginOf(
-    toNumber(values.sale_price_aed),
-    toNumber(values.partner_cost_aed),
-    values.other_costs.map((c) => ({ label: c.label, amount_aed: Number(c.amount_aed) || 0 })),
-  );
 
   const save = useMutation({
     mutationFn: async (v: InternalValues) => {
-      const otherCosts = v.other_costs
-        .filter((c) => c.label.trim() || c.amount_aed.trim())
-        .map((c) => ({ label: c.label.trim(), amount_aed: Number(c.amount_aed) || 0 }));
-      if (otherCosts.some((c) => c.amount_aed < 0) || [toNumber(v.partner_cost_aed), toNumber(v.sale_price_aed)].some((n) => n !== null && (Number.isNaN(n) || n < 0))) {
-        throw new Error("internal.errors.amount");
-      }
+      const sale = toNumber(v.sale_price_aed);
+      if (sale !== null && (Number.isNaN(sale) || sale < 0)) throw new Error("internal.errors.amount");
+      // Os custos passaram para o Financeiro (expenses): os campos antigos ficam vazios.
       const row = {
         manager_user_id: v.manager_user_id || null,
         partner_id: v.partner_id || null,
-        partner_cost_aed: toNumber(v.partner_cost_aed),
-        sale_price_aed: toNumber(v.sale_price_aed),
+        partner_cost_aed: null,
+        sale_price_aed: sale,
         invoice_issuer: v.invoice_issuer.trim() || null,
-        other_costs: otherCosts,
+        other_costs: [],
       };
       const { error } = data
         ? await supabase.from("process_internal").update(row).eq("process_id", process.id)
@@ -151,34 +138,18 @@ function InternalForm({ data, onSaved }: { data: InternalRow | null; onSaved: ()
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField label={t("internal.manager")} options={staffOptions} {...register("manager_user_id")} />
             <SelectField label={t("internal.partner")} options={partnerOptions} {...register("partner_id")} />
-            <TextField label={t("internal.partner_cost")} type="number" min={0} step="0.01" inputMode="decimal" {...register("partner_cost_aed")} />
-            <TextField label={t("internal.sale_price")} type="number" min={0} step="0.01" inputMode="decimal" {...register("sale_price_aed")} />
-            <TextField label={t("internal.invoice_issuer")} className="sm:col-span-2" {...register("invoice_issuer")} />
-          </div>
-          <div className="flex flex-col gap-3">
-            <p className="text-sm font-semibold text-primary">{t("internal.other_costs")}</p>
-            {costs.fields.map((field, index) => (
-              <div key={field.id} className="grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
-                <TextField label={t("internal.cost_label")} {...register(`other_costs.${index}.label`)} />
-                <TextField label={t("internal.cost_amount")} type="number" min={0} step="0.01" inputMode="decimal" {...register(`other_costs.${index}.amount_aed`)} />
-                <Button type="button" variant="link" className="sm:pb-3" onClick={() => costs.remove(index)}>
-                  {t("actions.remove")}
-                </Button>
-              </div>
-            ))}
-            <div>
-              <Button type="button" variant="secondary" onClick={() => costs.append({ label: "", amount_aed: "" })}>
-                {t("internal.add_cost")}
-              </Button>
-            </div>
+            <TextField
+              label={t("internal.sale_price")}
+              hint={t("internal.sale_price_hint")}
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              {...register("sale_price_aed")}
+            />
+            <TextField label={t("internal.invoice_issuer")} {...register("invoice_issuer")} />
           </div>
         </fieldset>
-        <DataList
-          items={[
-            { label: t("internal.margin"), value: format.aed(preview) },
-            { label: t("internal.margin_saved"), value: format.aed(data?.margin_aed) },
-          ]}
-        />
         {!closed && (
           <div>
             <Button type="submit" variant="secondary" busy={save.isPending} disabled={!formState.isDirty}>
@@ -187,6 +158,65 @@ function InternalForm({ data, onSaved }: { data: InternalRow | null; onSaved: ()
           </div>
         )}
       </form>
+    </Card>
+  );
+}
+
+/** Custos deste processo (Financeiro): previstos e reais, com a margem. */
+function ProcessExpensesCard({ salePrice }: { salePrice: number | null }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const { process, closed } = useProcess();
+  const expenses = useExpenses(process.id);
+  const categories = useCategories();
+  const sources = useFinanceSources();
+  const [editing, setEditing] = useState<ExpenseRow | "new" | null>(null);
+  const [message, setMessage] = useState<Message>(null);
+  if (expenses.isPending || categories.isPending || sources.isPending) return <Spinner />;
+  if (expenses.isError || categories.isError || sources.isError) return <Alert>{t("finance.load_error")}</Alert>;
+  const sale = salePrice ?? sources.data.processes.find((p) => p.id === process.id)?.sale_price_aed ?? null;
+  const margin = processMargin(sale, expenses.data);
+  return (
+    <Card
+      title={t("internal.costs_title")}
+      actions={!closed && editing === null && (
+        <Button type="button" variant="secondary" onClick={() => { setMessage(null); setEditing("new"); }}>{t("finance.new")}</Button>
+      )}
+    >
+      <div className="flex flex-col gap-4">
+        {message && <Alert tone={message.tone}>{message.text}</Alert>}
+        <DataList
+          items={[
+            { label: t("finance.sale"), value: format.aed(sale) },
+            { label: t("finance.kpi.costs_real"), value: format.aed(margin.costsReal) },
+            { label: t("finance.kpi.costs_estimated"), value: format.aed(margin.costsEstimated) },
+            { label: t("finance.margin_real"), value: format.aed(margin.marginReal) },
+            { label: t("finance.margin_forecast"), value: format.aed(margin.marginForecast) },
+          ]}
+        />
+        {editing && (
+          <ExpenseForm
+            key={editing === "new" ? "new" : editing.id}
+            expense={editing === "new" ? undefined : editing}
+            processId={process.id}
+            categories={categories.data}
+            processes={sources.data.processes}
+            onDone={(text) => {
+              setEditing(null);
+              if (text) setMessage({ tone: "success", text });
+            }}
+          />
+        )}
+        <ExpenseList
+          expenses={expenses.data}
+          categories={categories.data}
+          processes={sources.data.processes}
+          showProcess={false}
+          readOnly={closed}
+          onEdit={(e) => { setMessage(null); setEditing(e); }}
+          onMessage={setMessage}
+        />
+      </div>
     </Card>
   );
 }
