@@ -12,7 +12,7 @@ export function portalRows(table: string, client: DemoClientRow): Row[] {
   const type = (key: string, name: string, direction: "upload" | "issued", sensitive = false) => ({
     id: org + "-" + key, organization_id: org, label: label(name), key, direction, is_sensitive: sensitive, deadline_type: null, is_active: true, position: 0,
   });
-  const types = [type("passport", "Passaporte", "upload", true), type("photo", "Fotografia", "upload", true), type("certificate", "Certidão de casamento", "upload"), type("invoice", "Fatura", "issued")];
+  const types = [type("passport", "Passaporte", "upload", true), type("photo", "Fotografia", "upload", true), type("certificate", "Certidão de casamento", "upload"), type("invoice", "Fatura", "issued"), type("ubo", "UBO", "issued"), type("e_legal", "E-Legal (SHAREHOLDER RESOLUTIONS)", "issued"), type("shareholder_resolution", "Resolution (SHAREHOLDER RESOLUTIONS)", "issued")];
   const request = (index: number, who: typeof person, status: string) => ({
     id: processId + "-request-" + index, process_id: processId, organization_id: org, person_id: who.id, document_type_id: types[index % 3].id,
     custom_label: null, instructions: index % 3 === 0 ? "Envie uma cópia a cores, com todos os dados legíveis." : null,
