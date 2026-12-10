@@ -18,7 +18,7 @@ export default function Calendar() {
   const [search, setSearch] = useState("");
   const term = search.trim().toLocaleLowerCase(i18n.language);
   const rows = (query.data ?? []).filter(isActiveDeadline).filter((row) =>
-    [row.title, t("deadline_type." + row.deadline_type), row.person?.full_name, row.process?.client?.full_name].some((text) => text?.toLocaleLowerCase(i18n.language).includes(term)));
+    [row.title, t("deadline_type." + row.deadline_type), row.person?.full_name, row.process?.company_legal_name, row.process?.client?.full_name].some((text) => text?.toLocaleLowerCase(i18n.language).includes(term)));
   const overdue = rows.filter((row) => row.due_on < today);
   const weeks = groupWeeks(rows.filter((row) => row.due_on >= today && row.due_on <= addDays(today, 89)));
   const selectedRows = rows.filter((row) => row.due_on === selected);
@@ -57,7 +57,7 @@ export default function Calendar() {
                 onClick={() => setSelected(date)} className={"flex min-h-20 min-w-0 flex-col items-start border-r border-b border-line/50 p-1.5 text-left transition-colors sm:min-h-24 sm:p-2 " + (selected === date ? "bg-primary text-white" : inMonth ? "bg-white hover:bg-background" : "bg-background/60 text-muted")}>
                 <span className={"inline-flex size-6 items-center justify-center rounded-full text-sm " + (date === today && selected !== date ? "bg-primary text-white" : "")}>{Number(date.slice(-2))}</span>
                 {items.length > 0 && <>
-                  <span className="mt-1 hidden space-y-1 sm:block">{items.slice(0, 2).map((item) => <span key={item.id} className="block truncate text-[.65rem] leading-tight">{item.process?.client?.full_name || item.title || t("deadline_type." + item.deadline_type)}</span>)}</span>
+                  <span className="mt-1 hidden space-y-1 sm:block">{items.slice(0, 2).map((item) => <span key={item.id} className="block truncate text-[.65rem] leading-tight">{item.process?.company_legal_name || item.process?.client?.full_name || item.title || t("deadline_type." + item.deadline_type)}</span>)}</span>
                   <span className="mt-2 block text-xs font-semibold tabular-nums">{items.length}<span className="sr-only"> {t("calendar.deadlines")}</span></span>
                 </>}
               </button>;

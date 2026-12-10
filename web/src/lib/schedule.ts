@@ -10,7 +10,7 @@ export interface Deadline extends ClientDeadline {
   updated_at: string;
   person: { full_name: string } | null;
   document: { id: string; file_name: string; purged_at: string | null } | null;
-  process?: { id: string; client: { full_name: string } | null } | null;
+  process?: { id: string; company_legal_name?: string | null; client: { full_name: string } | null } | null;
 }
 export interface TeamStep extends ClientStep { auto_event: string | null; updated_at: string }
 export const isActiveDeadline = (d: Pick<ClientDeadline, "status">) => d.status === "open" || d.status === "renewing";

@@ -36,7 +36,7 @@ export default function ProcessDocuments() {
       {!requests.length && <EmptyDocuments title={t("documents.requests_empty")} body={t("documents.team_empty_body")} />}
       {[...requests].sort((a, b) => (a.status === "submitted" ? -1 : 0) - (b.status === "submitted" ? -1 : 0)).map((request) =>
         <ReviewRow key={request.id} request={request} documents={documents} closed={closed} refresh={query.refresh} />)}
-    </Card> : <Card title={t("documents.issued_title")}><IssuedDocuments documents={documents} staff onChange={closed ? undefined : query.refresh} /></Card>}
+    </Card> : <Card title={t("documents.issued_title")}><IssuedDocuments documents={documents} staff onChange={closed ? undefined : query.refresh} companyName={process.company_legal_name} /></Card>}
   </div>;
 }
 
@@ -92,10 +92,13 @@ function ReviewRow({ request, documents, closed, refresh }: { request: DocumentR
   </article>;
 }
 
+const COMPANY_DOCUMENT_KEYS = ["trade_licence", "incorporation_certificate"];
+
 function DocumentForm({ kind, onComplete, onCancel }: { kind: "request" | "issued"; onComplete: () => Promise<void>; onCancel: () => void }) {
   const { t, i18n } = useTranslation();
-  const { process } = useProcess();
+  const { process, refresh: refreshProcess } = useProcess();
   const options = useDocumentOptions(process.id);
+  const [companyName, setCompanyName] = useState(process.company_legal_name ?? process.company_name_options[0] ?? "");
   const [person, setPerson] = useState("");
   const [type, setType] = useState("");
   const [title, setTitle] = useState("");
@@ -109,6 +112,8 @@ function DocumentForm({ kind, onComplete, onCancel }: { kind: "request" | "issue
   const [error, setError] = useState<string | null>(null);
   const types = (options.data?.types ?? []).filter((d) => d.direction === (kind === "request" ? "upload" : "issued"));
   const selected = types.find((d) => d.id === type);
+  // Ao carregar a licença ou o certificado de constituição, pede o nome registado da empresa (uma vez).
+  const asksCompany = kind === "issued" && !process.company_legal_name && !!selected?.key && COMPANY_DOCUMENT_KEYS.includes(selected.key);
   const submit = async () => {
     setError(null);
     if (!type || (kind === "request" && !person)) { setError("errors.document_fields_required"); return; }
@@ -131,6 +136,11 @@ function DocumentForm({ kind, onComplete, onCancel }: { kind: "request" | "issue
           p_storage_path: uploaded!.path, p_file_name: uploaded!.name, p_title: title.trim() || null, p_issued_on: issuedOn || null, p_expires_on: expiresOn || null, p_visible: visible });
         if (error) throw error;
         if (visible) notifyClient(process.id);
+        if (asksCompany && companyName.trim()) {
+          const { error: companyError } = await supabase.from("processes").update({ company_legal_name: companyName.trim() }).eq("id", process.id);
+          if (companyError) throw companyError;
+          await refreshProcess();
+        }
       }
       await onComplete();
     } catch (e) { setError(errorKey(e)); } finally { setBusy(false); }
@@ -145,6 +155,7 @@ function DocumentForm({ kind, onComplete, onCancel }: { kind: "request" | "issue
           {kind === "request" ? <TextAreaField label={t("documents.instructions")} value={instructions} maxLength={2000} onChange={(e) => setInstructions(e.target.value)} className="sm:col-span-2" /> : <>
             <TextField label={t("documents.issued_on")} type="date" value={issuedOn} onChange={(e) => setIssuedOn(e.target.value)} />
             <TextField label={t("documents.expires_on")} type="date" value={expiresOn} min={issuedOn || undefined} onChange={(e) => setExpiresOn(e.target.value)} hint={selected?.deadline_type ? t("documents.deadline_hint") : undefined} />
+            {asksCompany && <TextField label={t("company.legal_name")} hint={t("company.legal_name_upload_hint")} value={companyName} maxLength={200} onChange={(e) => setCompanyName(e.target.value)} className="sm:col-span-2" />}
             <CheckboxField checked={visible} onChange={(e) => setVisible(e.target.checked)} label={t("documents.visible_label")} hint={t("documents.visible_hint")} className="sm:col-span-2" />
           </>}
         </fieldset>

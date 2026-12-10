@@ -43,6 +43,8 @@ export interface ProcessListRow {
   id: string;
   status: ProcessStatus;
   plan_name: string | null;
+  /** Nome registado da empresa, depois de constituída. */
+  company_legal_name?: string | null;
   created_at: string;
   client: { id: string; full_name: string; email: string } | null;
   payments: { status: PaymentStatus; due_on: string | null }[];
@@ -98,10 +100,10 @@ export function normalizeSearch(text: string): string {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
-export function matchesSearch(row: Pick<ProcessListRow, "client" | "plan_name">, search: string): boolean {
+export function matchesSearch(row: Pick<ProcessListRow, "client" | "plan_name" | "company_legal_name">, search: string): boolean {
   const query = normalizeSearch(search);
   if (!query) return true;
-  const haystack = normalizeSearch([row.client?.full_name, row.client?.email, row.plan_name].filter(Boolean).join(" "));
+  const haystack = normalizeSearch([row.company_legal_name, row.client?.full_name, row.client?.email, row.plan_name].filter(Boolean).join(" "));
   return haystack.includes(query);
 }
 

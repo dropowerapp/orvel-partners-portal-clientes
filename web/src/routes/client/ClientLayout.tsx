@@ -93,7 +93,7 @@ function ProcessPicker() {
       >
         {list.map((p) => (
           <option key={p.id} value={p.id}>
-            {[p.plan_name ?? t("process.no_plan"), t("process.created_on", { date: format.date(p.created_at) })].join(" · ")}
+            {[p.company_legal_name || p.plan_name || t("process.no_plan"), t("process.created_on", { date: format.date(p.created_at) })].join(" · ")}
           </option>
         ))}
       </select>

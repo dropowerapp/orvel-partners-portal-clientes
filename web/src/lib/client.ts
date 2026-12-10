@@ -11,6 +11,8 @@ export interface ClientProcess {
   plan_name: string | null;
   includes_bank_account: boolean;
   company_name_options: string[];
+  /** Nome registado da empresa, depois de constituída. */
+  company_legal_name?: string | null;
   bank_account_id: string | null;
   bank_details_released_at: string | null;
   completed_at: string | null;

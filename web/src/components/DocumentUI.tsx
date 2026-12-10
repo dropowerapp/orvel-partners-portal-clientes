@@ -55,7 +55,7 @@ export function DocumentDownload({ document }: { document: PortalDocument }) {
     {error && <Alert>{t("errors." + error)}</Alert>}
   </div>;
 }
-export function IssuedDocuments({ documents, staff = false, onChange }: { documents: PortalDocument[]; staff?: boolean; onChange?: () => Promise<void> }) {
+export function IssuedDocuments({ documents, staff = false, onChange, companyName }: { documents: PortalDocument[]; staff?: boolean; onChange?: () => Promise<void>; companyName?: string | null }) {
   const { t, i18n } = useTranslation();
   const format = useFormat();
   const issued = documents.filter((d) => d.direction === "issued");
@@ -69,7 +69,7 @@ export function IssuedDocuments({ documents, staff = false, onChange }: { docume
         <div className="min-w-0">
           <p className="font-semibold break-words">{doc.title || localized(doc.document_type?.label ?? {}, i18n.language)}</p>
           <p className="mt-1 text-xs break-all text-muted">{doc.file_name} · {fileSize(doc.size_bytes, i18n.language)}</p>
-          <p className="mt-1 text-xs text-muted">{doc.person?.full_name ?? t("documents.company_document")}{staff && doc.issued_on && " · " + t("documents.issued", { date: format.date(doc.issued_on) })}{doc.expires_on && " · " + t("documents.expires", { date: format.date(doc.expires_on) })}</p>
+          <p className="mt-1 text-xs text-muted">{doc.person?.full_name ?? (companyName || t("documents.company_document"))}{staff && doc.issued_on && " · " + t("documents.issued", { date: format.date(doc.issued_on) })}{doc.expires_on && " · " + t("documents.expires", { date: format.date(doc.expires_on) })}</p>
           {staff && <span className="mt-2 inline-block"><Badge>{t(doc.visible_to_client ? "documents.visible" : "documents.internal")}</Badge></span>}
         </div>
       </div>

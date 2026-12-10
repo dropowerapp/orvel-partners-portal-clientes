@@ -23,6 +23,7 @@ export default function ProcessSummary() {
         <ClientCard key={JSON.stringify(process.client)} client={process.client} readOnly={closed} />
         <div className="flex flex-col gap-6">
           <AccessCard client={process.client} />
+          <CompanyCard key={JSON.stringify([process.company_legal_name, process.company_licence_number, process.company_incorporated_on])} process={process} readOnly={closed} />
           <ProcessCard key={JSON.stringify([process.plan_name, process.free_zone, process.visa_count, process.includes_bank_account, process.company_name_options])} process={process} readOnly={closed} />
         </div>
       </div>
@@ -257,6 +258,64 @@ function ProcessCard({ process, readOnly }: { process: ProcessDetail; readOnly: 
               <TextField label={t("summary.name_option", { n: 2 })} {...register("name_2")} />
               <TextField label={t("summary.name_option", { n: 3 })} {...register("name_3")} />
             </div>
+          </div>
+        </fieldset>
+        {!readOnly && (
+          <div>
+            <Button type="submit" variant="secondary" busy={save.isPending} disabled={!formState.isDirty}>
+              {t("actions.save")}
+            </Button>
+          </div>
+        )}
+      </form>
+    </Card>
+  );
+}
+
+interface CompanyValues { legal_name: string; licence_number: string; incorporated_on: string }
+
+/** Empresa constituída: nome registado, licença e data. O titular continua a ser o cliente. */
+function CompanyCard({ process, readOnly }: { process: ProcessDetail; readOnly: boolean }) {
+  const { t } = useTranslation();
+  const { refresh } = useProcess();
+  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const { register, handleSubmit, formState, reset } = useForm<CompanyValues>({
+    defaultValues: {
+      legal_name: process.company_legal_name ?? "",
+      licence_number: process.company_licence_number ?? "",
+      incorporated_on: process.company_incorporated_on ?? "",
+    },
+  });
+  const save = useMutation({
+    mutationFn: async (values: CompanyValues) => {
+      const { error } = await supabase
+        .from("processes")
+        .update({
+          company_legal_name: nullIfEmpty(values.legal_name),
+          company_licence_number: nullIfEmpty(values.licence_number),
+          company_incorporated_on: values.incorporated_on || null,
+        })
+        .eq("id", process.id);
+      if (error) throw error;
+      return values;
+    },
+    onSuccess: async (values) => {
+      reset(values);
+      setMessage({ tone: "success", text: t("company.saved") });
+      await refresh();
+    },
+    onError: (e) => setMessage({ tone: "error", text: t(errorKey(e)) }),
+  });
+  return (
+    <Card title={t("company.title")}>
+      <form noValidate className="flex flex-col gap-4" onSubmit={handleSubmit((values) => { setMessage(null); save.mutate(values); })}>
+        {message && <Alert tone={message.tone}>{message.text}</Alert>}
+        <p className="text-sm text-muted">{t("company.intro", { name: process.client.full_name })}</p>
+        <fieldset disabled={readOnly} className="flex flex-col gap-4">
+          <TextField label={t("company.legal_name")} placeholder={process.company_name_options[0] ?? ""} maxLength={200} {...register("legal_name")} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label={t("company.licence_number")} maxLength={100} {...register("licence_number")} />
+            <TextField label={t("company.incorporated_on")} type="date" {...register("incorporated_on")} />
           </div>
         </fieldset>
         {!readOnly && (

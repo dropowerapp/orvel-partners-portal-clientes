@@ -81,7 +81,7 @@ export default function ClientHome() {
   return (
     <>
       <PageTitle eyebrow={t("auth_layout.eyebrow_client")} title={title}>
-        {[current.plan_name, t(`client_status.${current.status}`)].filter(Boolean).join(" · ")}
+        {[current.company_legal_name, current.plan_name, t(`client_status.${current.status}`)].filter(Boolean).join(" · ")}
       </PageTitle>
 
       <section className="mb-8 flex flex-col gap-7 rounded-2xl bg-primary px-6 py-7 text-white sm:px-8 xl:flex-row xl:items-center xl:justify-between">

@@ -1,5 +1,5 @@
 export type RequestStatus = "pending" | "submitted" | "approved" | "rejected";
-export interface DocumentType { id: string; label: Record<string, string>; direction: "upload" | "issued"; is_sensitive: boolean; deadline_type: string | null }
+export interface DocumentType { id: string; key?: string; label: Record<string, string>; direction: "upload" | "issued"; is_sensitive: boolean; deadline_type: string | null }
 export interface DocumentPerson { id: string; full_name: string; relationship: string }
 export interface DocumentRequest {
   id: string; process_id: string; organization_id: string; person_id: string; document_type_id: string;

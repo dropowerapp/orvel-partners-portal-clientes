@@ -44,7 +44,7 @@ export function portalRows(table: string, client: DemoClientRow): Row[] {
   const fullClient = { ...client, phone: "+351 900 000 000", country: "Portugal", address_line: "", city: "", postal_code: "", address_country: "Portugal", locale: "pt-PT" };
   const process = {
     id: processId, organization_id: org, client_id: client.id, client: fullClient, status: "awaiting_documents", plan_name: "Business Setup",
-    includes_bank_account: true, free_zone: "Meydan", visa_count: 1, company_name_options: ["Example Consulting", "Example Ventures"],
+    includes_bank_account: true, free_zone: "Meydan", visa_count: 1, company_name_options: ["Example Consulting", "Example Ventures"], company_legal_name: "Example Consulting - FZCO", company_licence_number: "00000", company_incorporated_on: stamp(-5).slice(0, 10),
     bank_account_id: null, bank_details_released_at: null, completed_at: null, cancelled_at: null, created_at: stamp(-12),
     payments, document_requests: requests, deadlines: [],
   };

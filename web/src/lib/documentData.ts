@@ -39,7 +39,7 @@ export function useDocumentOptions(processId: string) {
     queryKey: ["document-options", org.id, processId],
     queryFn: async () => {
       const [types, people] = await Promise.all([
-        supabase.from("document_types").select("id, label, direction, is_sensitive, deadline_type").eq("organization_id", org.id).eq("is_active", true).order("position"),
+        supabase.from("document_types").select("id, key, label, direction, is_sensitive, deadline_type").eq("organization_id", org.id).eq("is_active", true).order("position"),
         supabase.from("people").select("id, full_name, relationship").eq("process_id", processId).order("position"),
       ]);
       if (types.error) throw types.error;

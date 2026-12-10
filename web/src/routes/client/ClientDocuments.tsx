@@ -38,7 +38,7 @@ export default function ClientDocuments() {
         {rows.map((request) => <ClientRequestRow key={current.id + request.id} request={request} documents={documents} closed={closed} onComplete={query.refresh} />)}
       </Card>)}
       {!filtered.length && <Card><EmptyDocuments title={t("documents.requests_empty")} body={t(filter === "all" ? "documents.requests_empty_body" : "documents.filter_empty_body")} /></Card>}
-      <Card title={t("documents.issued_title")}><IssuedDocuments documents={documents} /></Card>
+      <Card title={t("documents.issued_title")}><IssuedDocuments documents={documents} companyName={current?.company_legal_name} /></Card>
       <p className="flex items-center gap-2 text-xs text-muted"><Icon name="shield" className="size-4 shrink-0" />{t("documents.privacy_note")}</p>
     </div>
   </>;

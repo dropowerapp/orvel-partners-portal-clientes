@@ -13,7 +13,7 @@ export function useDeadlines(processId?: string, calendar = false) {
       const rows: Deadline[] = [];
       // Paginate explicitly: the calendar must not silently omit clients after PostgREST's row cap.
       for (let offset = 0; ; offset += 500) {
-        let query = supabase.from("deadlines").select(DEADLINE_SELECT + (calendar ? ", process:processes(id, client:clients(full_name))" : ""))
+        let query = supabase.from("deadlines").select(DEADLINE_SELECT + (calendar ? ", process:processes(id, company_legal_name, client:clients(full_name))" : ""))
           .eq("organization_id", org.id).order("due_on").order("id").range(offset, offset + 499);
         if (calendar) query = query.in("status", ["open", "renewing"]);
         else query = query.eq("process_id", processId!);

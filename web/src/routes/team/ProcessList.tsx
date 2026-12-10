@@ -19,7 +19,7 @@ import { TEAM_PATHS, useFormat, useTeamSettings } from "../../lib/teamData";
 import { ProcessStatusBadge } from "./ProcessStatusBadge";
 
 export const PROCESS_LIST_SELECT =
-  "id, status, plan_name, created_at, client:clients(id, full_name, email), payments(status, due_on), " +
+  "id, status, plan_name, company_legal_name, created_at, client:clients(id, full_name, email), payments(status, due_on), " +
   "document_requests(status), deadlines(due_on, status)";
 
 export default function ProcessList() {
@@ -116,8 +116,9 @@ export default function ProcessList() {
                 <tr key={row.id} className="border-b border-line last:border-0 hover:bg-background">
                   <td className="px-4 py-3">
                     <Link to={TEAM_PATHS.process(row.id)} className="font-semibold text-primary hover:underline">
-                      {row.client?.full_name ?? t("processes.no_client")}
+                      {row.company_legal_name || row.client?.full_name || t("processes.no_client")}
                     </Link>
+                    {row.company_legal_name && <span className="block text-xs text-primary">{t("processes.holder", { name: row.client?.full_name ?? t("processes.no_client") })}</span>}
                     <span className="block text-xs text-muted">{row.client?.email}</span>
                   </td>
                   <td className="px-4 py-3">

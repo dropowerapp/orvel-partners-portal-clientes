@@ -35,6 +35,9 @@ export interface ProcessDetail {
   free_zone: string | null;
   visa_count: number | null;
   company_name_options: string[];
+  company_legal_name: string | null;
+  company_licence_number: string | null;
+  company_incorporated_on: string | null;
   bank_account_id: string | null;
   bank_details_released_at: string | null;
   completed_at: string | null;
@@ -58,7 +61,7 @@ export function useProcess(): ProcessContext {
 }
 
 export const PROCESS_SELECT =
-  "id, organization_id, client_id, status, plan_name, includes_bank_account, free_zone, visa_count, company_name_options, " +
+  "id, organization_id, client_id, status, plan_name, includes_bank_account, free_zone, visa_count, company_name_options, company_legal_name, company_licence_number, company_incorporated_on, " +
   "bank_account_id, bank_details_released_at, completed_at, cancelled_at, created_at, " +
   "client:clients(id, full_name, email, phone, country, address_line, city, postal_code, address_country, locale, invited_at, last_invite_sent_at)";
 
@@ -128,7 +131,8 @@ export default function ProcessLayout() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>{t("process.eyebrow")}</Eyebrow>
-          <h1 className="text-3xl leading-tight font-light text-primary">{process.client.full_name}</h1>
+          <h1 className="text-3xl leading-tight font-light text-primary">{process.company_legal_name || process.client.full_name}</h1>
+          {process.company_legal_name && <p className="mt-1 text-sm font-semibold text-primary">{t("process.holder", { name: process.client.full_name })}</p>}
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
             <ProcessStatusBadge status={process.status} />
             <span>{process.plan_name ?? t("process.no_plan")}</span>

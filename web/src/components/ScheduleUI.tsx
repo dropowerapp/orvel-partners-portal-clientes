@@ -42,7 +42,7 @@ export function DeadlineList({ rows, today, showClient = false }: { rows: Deadli
   return <ul className="divide-y divide-line">
     {rows.map((row) => <li key={row.id} className="flex flex-col justify-between gap-4 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
       <div className="min-w-0">
-        {showClient && <Link className="text-xs font-semibold text-action hover:underline" to={TEAM_PATHS.process(row.process_id) + "/prazos"}>{row.process?.client?.full_name ?? t("schedule.open_process")}</Link>}
+        {showClient && <Link className="text-xs font-semibold text-action hover:underline" to={TEAM_PATHS.process(row.process_id) + "/prazos"}>{row.process?.company_legal_name || row.process?.client?.full_name || t("schedule.open_process")}</Link>}
         <p className="font-semibold break-words">{row.title || t("deadline_type." + row.deadline_type)}</p>
         <p className="mt-1 text-sm text-muted">{format.date(row.due_on)}<span aria-hidden="true"> · </span>{row.person?.full_name || t("schedule.company")}</p>
       </div>

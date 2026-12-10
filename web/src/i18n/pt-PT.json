@@ -300,6 +300,7 @@
     "empty": "Ainda não há processos. Comece por criar um cliente novo.",
     "no_match": "Nenhum processo corresponde a este filtro.",
     "col_client": "Cliente",
+    "holder": "Titular: {{name}}",
     "col_status": "Estado",
     "col_plan": "Plano",
     "col_alerts": "Alertas",
@@ -351,7 +352,8 @@
     "coming_soon": {
       "timeline": "A cronologia do processo (passos, datas e notas para o cliente) chega na etapa 6.",
       "deadlines": "Os prazos e renovações chegam na etapa 6."
-    }
+    },
+    "holder": "Titular: {{name}}"
   },
   "summary": {
     "next_step": "Próximo passo:",
@@ -575,6 +577,7 @@
       "document_request_removed": "Pedido de documento removido",
       "document_visibility_changed": "Visibilidade do documento alterada",
       "document_dates_changed": "Datas do documento alteradas",
+      "process_company_updated": "Dados da empresa atualizados",
       "timeline_created": "Passo acrescentado: {{title}}",
       "timeline_updated": "Passo atualizado: {{title}}",
       "timeline_removed": "Passo removido: {{title}}",
@@ -1204,5 +1207,14 @@
     "team_missing": "Visto: dados em falta",
     "team_open": "Dados do visto",
     "team_close": "Fechar dados do visto"
+  },
+  "company": {
+    "title": "Empresa",
+    "intro": "Quando a empresa estiver constituída, indique o nome registado. Passa a aparecer no portal, sempre com {{name}} como titular.",
+    "legal_name": "Nome registado da empresa",
+    "legal_name_upload_hint": "Confirme o nome tal como está na licença. Passa a identificar o processo no portal.",
+    "licence_number": "Número da licença (opcional)",
+    "incorporated_on": "Data de constituição (opcional)",
+    "saved": "Dados da empresa guardados."
   }
 }
