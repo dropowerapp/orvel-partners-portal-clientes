@@ -24,6 +24,7 @@ export default function ProcessDeadlines() {
   const [history, setHistory] = useState(false);
   const [editing, setEditing] = useState<Deadline | "new" | null>(null);
   const [saved, setSaved] = useState(false);
+  const onSaved = async () => { setEditing(null); setSaved(true); await refresh(); };
   const rows = (query.data ?? []).filter((d) => history ? !isActiveDeadline(d) : isActiveDeadline(d));
   return <div className="flex flex-col gap-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -34,9 +35,8 @@ export default function ProcessDeadlines() {
     {query.isPending && <Spinner />}
     {query.isError && <Alert>{t("client_deadlines.load_error")}</Alert>}
     {query.isSuccess && <ScheduleStats rows={query.data} today={today} />}
-    {editing && <Card title={t(editing === "new" ? "schedule.add" : "schedule.edit")}>
-      <DeadlineForm key={editing === "new" ? "new" : editing.id} processId={process.id} deadline={editing === "new" ? undefined : editing}
-        onCancel={() => setEditing(null)} onSaved={async () => { setEditing(null); setSaved(true); await refresh(); }} />
+    {editing === "new" && <Card title={t("schedule.add")}>
+      <DeadlineForm key="new" processId={process.id} onCancel={() => setEditing(null)} onSaved={onSaved} />
     </Card>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div role="group" aria-label={t("schedule.filter")} className="inline-flex rounded-xl border border-line bg-white p-1">
@@ -60,6 +60,11 @@ export default function ProcessDeadlines() {
             </div>
             {!(row.document_id && row.status === "renewed") && <Button variant="secondary" disabled={!!editing} onClick={() => { setEditing(row); setSaved(false); }}>{t("actions.edit")}</Button>}
           </div>
+          {/* O formulário abre no próprio prazo, para não ficar fora de vista no topo da página. */}
+          {editing !== "new" && editing?.id === row.id && <div className="mt-4 rounded-xl border border-line bg-background/60 p-4 sm:p-5">
+            <h3 className="mb-4 text-sm font-semibold">{t("schedule.edit")}</h3>
+            <DeadlineForm key={row.id} processId={process.id} deadline={row} onCancel={() => setEditing(null)} onSaved={onSaved} />
+          </div>}
         </li>)}
       </ul>}
     </Card>}

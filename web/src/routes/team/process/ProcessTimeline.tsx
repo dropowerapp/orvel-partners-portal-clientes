@@ -22,6 +22,7 @@ export default function ProcessTimeline() {
   const steps = useTeamSteps(process.id);
   const refresh = useRefreshSchedule(process.id);
   const { phases, percent } = phaseProgress(steps.data ?? []);
+  const onSaved = async () => { setEditing(null); setMessage({ tone: "success", text: t("team_timeline.saved_generic") }); await refresh(); };
   const remove = useMutation({ mutationFn: async (step: TeamStep) => {
     const { error } = await supabase.rpc("remove_timeline_step", { p_step_id: step.id, p_expected_updated_at: step.updated_at });
     if (error) throw error;
@@ -38,9 +39,8 @@ export default function ProcessTimeline() {
       <div className="mb-3 flex items-center justify-between gap-3"><span className="text-sm font-semibold">{t("team_timeline.progress")}</span><span className="text-2xl font-light">{percent}%</span></div>
       <div role="progressbar" aria-label={t("team_timeline.progress")} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-primary-deep" style={{ width: `${percent}%` }} /></div>
     </div>}
-    {editing && <Card title={t(editing === "new" ? "team_timeline.add" : "team_timeline.edit")}>
-      <StepForm key={editing === "new" ? "new" : editing.id} processId={process.id} step={editing === "new" ? undefined : editing}
-        onCancel={() => setEditing(null)} onSaved={async () => { setEditing(null); setMessage({ tone: "success", text: t("team_timeline.saved_generic") }); await refresh(); }} />
+    {editing === "new" && <Card title={t("team_timeline.add")}>
+      <StepForm key="new" processId={process.id} onCancel={() => setEditing(null)} onSaved={onSaved} />
     </Card>}
     {steps.isSuccess && !phases.length && <p className="text-muted">{t("client_timeline.empty")}</p>}
     {phases.map((phase, index) => <Card key={phase.phase} title={<span className="flex items-center gap-3"><span className="text-xs font-normal tracking-widest text-muted">{String(index + 1).padStart(2, "0")}</span>{t(`phases.${phase.phase}.title`)}</span>}
@@ -58,7 +58,11 @@ export default function ProcessTimeline() {
             <div className="flex flex-wrap gap-2"><Badge tone={step.status === "done" ? "success" : step.status === "in_progress" ? "info" : "neutral"}>{t(`step_status.${step.status}`)}</Badge>
               {step.auto_event && <Badge>{t("team_timeline.automatic")}</Badge>}</div>
           </div>
-          {!closed && !step.auto_event && <div className="flex flex-wrap items-center gap-4">
+          {/* O formulário abre no próprio passo, para não ficar fora de vista no topo da página. */}
+          {editing !== "new" && editing?.id === step.id ? <div className="rounded-xl border border-line bg-background/60 p-4 sm:p-5">
+            <h4 className="mb-4 text-sm font-semibold">{t("team_timeline.edit")}</h4>
+            <StepForm key={step.id} processId={process.id} step={step} onCancel={() => setEditing(null)} onSaved={onSaved} />
+          </div> : !closed && !step.auto_event && <div className="flex flex-wrap items-center gap-4">
             <Button variant="secondary" disabled={!!editing || remove.isPending} onClick={() => { setEditing(step); setMessage(null); }}>{t("actions.edit")}</Button>
             <ConfirmButton label={t("actions.remove")} confirmLabel={t("actions.remove")} question={t("team_timeline.remove_question", { title: localized(step.title, i18n.language) })}
               disabled={!!editing} busy={remove.isPending} variant="link" onConfirm={() => remove.mutate(step)} />
