@@ -7,7 +7,7 @@ import { notifyClient } from "../lib/notifyClient";
 import { supabase } from "../lib/supabase";
 import { openDownload } from "../lib/download";
 import { useFormat } from "../lib/teamData";
-import { Alert, Badge, type BadgeTone, Button } from "./ui";
+import { Alert, Badge, type BadgeTone, Button, TextField } from "./ui";
 import { Icon } from "./Icon";
 
 const tones: Record<RequestStatus, BadgeTone> = { pending: "neutral", submitted: "info", approved: "success", rejected: "warning" };
@@ -59,23 +59,58 @@ export function IssuedDocuments({ documents, staff = false, onChange }: { docume
   const { t, i18n } = useTranslation();
   const format = useFormat();
   const issued = documents.filter((d) => d.direction === "issued");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   if (!issued.length) return <EmptyDocuments title={t("documents.issued_empty")} body={t("documents.issued_empty_body")} />;
-  return <ul className="divide-y divide-line">
-    {issued.map((doc) => <li key={doc.id} className="flex flex-col justify-between gap-4 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+  return <>{saved && <div className="mb-4"><Alert tone="success">{t("documents.dates_saved")}</Alert></div>}<ul className="divide-y divide-line">
+    {issued.map((doc) => <li key={doc.id} className="py-5 first:pt-0 last:pb-0"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 gap-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-background text-primary-deep"><Icon name="files" /></span>
         <div className="min-w-0">
           <p className="font-semibold break-words">{doc.title || localized(doc.document_type?.label ?? {}, i18n.language)}</p>
           <p className="mt-1 text-xs break-all text-muted">{doc.file_name} · {fileSize(doc.size_bytes, i18n.language)}</p>
-          <p className="mt-1 text-xs text-muted">{doc.person?.full_name ?? t("documents.company_document")}{doc.expires_on && " · " + t("documents.expires", { date: format.date(doc.expires_on) })}</p>
+          <p className="mt-1 text-xs text-muted">{doc.person?.full_name ?? t("documents.company_document")}{staff && doc.issued_on && " · " + t("documents.issued", { date: format.date(doc.issued_on) })}{doc.expires_on && " · " + t("documents.expires", { date: format.date(doc.expires_on) })}</p>
           {staff && <span className="mt-2 inline-block"><Badge>{t(doc.visible_to_client ? "documents.visible" : "documents.internal")}</Badge></span>}
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-start gap-2"><DocumentDownload document={doc} />
         {staff && onChange && !doc.purged_at && <DocumentVisibility document={doc} onChange={onChange} />}
+        {staff && onChange && !doc.purged_at && editing !== doc.id && <Button variant="link" disabled={!!editing} onClick={() => { setEditing(doc.id); setSaved(false); }}>{t("documents.edit_dates")}</Button>}
       </div>
+    </div>
+    {editing === doc.id && onChange && <DocumentDatesForm document={doc} onCancel={() => setEditing(null)}
+      onSaved={async () => { setEditing(null); setSaved(true); await onChange(); }} />}
     </li>)}
-  </ul>;
+  </ul></>;
+}
+
+/** Corrige a data de emissão e a validade de um documento emitido; o prazo ligado acompanha a validade. */
+function DocumentDatesForm({ document, onCancel, onSaved }: { document: PortalDocument; onCancel: () => void; onSaved: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [issuedOn, setIssuedOn] = useState(document.issued_on ?? "");
+  const [expiresOn, setExpiresOn] = useState(document.expires_on ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hasDeadline = !!document.document_type?.deadline_type;
+  return <form noValidate className="mt-4 flex flex-col gap-4 rounded-xl border border-line bg-background/60 p-4 sm:p-5" onSubmit={async (e) => {
+    e.preventDefault();
+    if (issuedOn && expiresOn && expiresOn < issuedOn) { setError("errors.document_dates_invalid"); return; }
+    setBusy(true); setError(null);
+    try {
+      const { error } = await supabase.rpc("update_document_dates", { p_document_id: document.id, p_issued_on: issuedOn || null, p_expires_on: expiresOn || null });
+      if (error) throw error;
+      await onSaved();
+    } catch (e) { setError(errorKey(e)); } finally { setBusy(false); }
+  }}>
+    <h4 className="text-sm font-semibold">{t("documents.edit_dates")}</h4>
+    {error && <Alert>{t(error)}</Alert>}
+    <div className="grid gap-4 sm:grid-cols-2">
+      <TextField label={t("documents.issued_on")} type="date" value={issuedOn} onChange={(e) => setIssuedOn(e.target.value)} />
+      <TextField label={t("documents.expires_on")} type="date" value={expiresOn} min={issuedOn || undefined} onChange={(e) => setExpiresOn(e.target.value)}
+        hint={hasDeadline ? t("documents.dates_deadline_hint") : undefined} />
+    </div>
+    <div className="flex gap-3"><Button type="submit" busy={busy}>{t("actions.save")}</Button><Button type="button" variant="link" disabled={busy} onClick={onCancel}>{t("actions.cancel")}</Button></div>
+  </form>;
 }
 export function EmptyDocuments({ title, body }: { title: string; body: string }) {
   return <div className="flex flex-col items-center py-9 text-center">

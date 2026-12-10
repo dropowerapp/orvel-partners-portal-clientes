@@ -574,6 +574,7 @@
       "document_request_created": "Pedido de documento criado",
       "document_request_removed": "Pedido de documento removido",
       "document_visibility_changed": "Visibilidade do documento alterada",
+      "document_dates_changed": "Datas do documento alteradas",
       "timeline_created": "Passo acrescentado: {{title}}",
       "timeline_updated": "Passo atualizado: {{title}}",
       "timeline_removed": "Passo removido: {{title}}",
@@ -925,6 +926,10 @@
     "request_count": "{{count}} pedidos",
     "previous_versions": "{{count}} versões anteriores",
     "make_visible": "Disponibilizar ao cliente",
+    "edit_dates": "Editar datas",
+    "issued": "Emitido a {{date}}",
+    "dates_saved": "Datas do documento atualizadas.",
+    "dates_deadline_hint": "O prazo deste documento passa a usar esta data.",
     "make_internal": "Guardar só para a equipa"
   },
   "schedule": {

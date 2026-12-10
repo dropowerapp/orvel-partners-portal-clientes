@@ -356,6 +356,7 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
       };
     }
     case "set_document_visibility":
+    case "update_document_dates":
     case "create_document_request":
     case "remove_document_request":
     case "review_document_request":
